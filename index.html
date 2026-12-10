@@ -596,7 +596,7 @@
 <div class="snack" id="snack" role="status" aria-live="polite"></div>
 
 <div class="scrim" id="scrim" aria-hidden="true">
-  <div class="dialog" id="dialog" role="dialog" aria-modal="true">
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dTitle">
     <div class="d-icon" id="dIcon"></div>
     <h2 id="dTitle"></h2>
     <div class="d-body" id="dBody"></div>
@@ -985,7 +985,7 @@
       return changed;
     }
 
-    // 反证：假设某格有糖，若只用规则 1、2 就会推出矛盾（某区域/行/列无处可放），则该格一定没有糖
+    // 反复应用规则，直到解完、出现矛盾或没有规则可用（cap 限定允许使用的最高等级）
     function propagate(s, cap, log, uses) {
       for (;;) {
         if (s.contra) return;
@@ -999,6 +999,7 @@
         return;
       }
     }
+    // 规则 4 反证：假设某格有糖，若只用规则 1、2 就会推出矛盾（某区域/行/列无处可放），则该格一定没有糖
     function ruleLookahead(s, log) {
       const N = s.n * s.n;
       const t = cloneState(s);
@@ -1034,6 +1035,7 @@
     function countWithAlt(n, reg, intended, limit) {
       let count = 0, alt = null;
       const pool = [];                       // 每一层递归复用同一份状态缓冲，避免每个分支节点都新分配
+      const cnt = new Int16Array(n);         // 选分支区域用的计数缓冲：只在分支前使用，可以跨节点复用
       function search(s, depth) {
         if (count >= limit) return;
         propagate(s, 2, null, null);
@@ -1048,7 +1050,7 @@
           return;
         }
         // 在候选格最少的未完成区域上分支
-        const cnt = new Int16Array(n);
+        cnt.fill(0);
         for (let i = 0; i < n * n; i++) if (s.cand[i]) cnt[s.reg[i]]++;
         let best = -1;
         for (let k = 0; k < n; k++) if (!s.regDone[k] && (best < 0 || cnt[k] < cnt[best])) best = k;
@@ -1299,7 +1301,7 @@
     if (!dialogOpen) returnFocus = document.activeElement;
     dialogOpen = true; pause(); setInert(true);
     scrim.classList.add('open'); scrim.setAttribute('aria-hidden', 'false');
-    setTimeout(() => box.lastChild?.focus({ preventScroll: true }), 50);
+    setTimeout(() => { if (dialogOpen) box.lastChild?.focus({ preventScroll: true }); }, 50);   // 50ms 内已被关掉的话不要再抢焦点
   }
   function closeDialog() {
     dialogOpen = false; setInert(false);
@@ -1472,9 +1474,11 @@
     const run = () => {
       if (document.hidden) return;                 // 隐藏的标签页不再轮询；重新可见时由 visibilitychange 唤醒
       if (phase === 'loading') { prefetchTimer = setTimeout(run, 400); return; }
+      const t0 = performance.now();
       const p = gen.step(8);
       if (p) { cache[d] = p; cache['@gen'] = false; prefetchRun = null; return; }
-      prefetchTimer = setTimeout(run, 40);
+      // step() 至少会跑完一次完整尝试（专家难度可达数十毫秒）：按实际耗时退避，把后台出题的占空比压在 ~25% 以内，避免玩家操作卡顿
+      prefetchTimer = setTimeout(run, Math.max(40, (performance.now() - t0) * 3));
     };
     prefetchRun = run;
     prefetchTimer = setTimeout(run, 600);
@@ -1557,7 +1561,6 @@
     phase = 'ready';
     veilEl.classList.remove('busy');
     updateHUD(); updateButtons();
-    tickId = setInterval(tick, 250);
     schedulePrefetch();
     setTimeout(() => { if (phase === 'ready') readyBtn.focus({ preventScroll: true }); }, 60);
   }
@@ -1567,6 +1570,7 @@
     phase = 'playing';
     veilEl.classList.add('hide');
     lastTs = performance.now();
+    clearInterval(tickId); tickId = setInterval(tick, 250);   // 只在真正计时的阶段才需要轮询
     updateButtons();
     cells[0].focus({ preventScroll: true });
   };
@@ -1758,7 +1762,10 @@
     withTimeout(whenLoaded(), 6000),
     withTimeout(document.fonts?.ready ?? Promise.resolve(), 6000).catch(() => {}),
     delay(350), // 至少显示片刻，避免一闪而过
-  ]).then(() => loaderEl.classList.add('hide'));
+  ]).then(() => {
+  loaderEl.classList.add('hide');
+  setTimeout(() => loaderEl.remove(), 500);   // 淡出结束后移除节点，否则隐藏的加载遮罩里的 spinner 动画会一直存在
+});
 
   /* ---------- Init ---------- */
   applyTheme(); markSwatches(); buildChips(); newGame();
