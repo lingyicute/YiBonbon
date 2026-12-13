@@ -9,7 +9,7 @@ on:
     paths:
       - "index.html"
       - "scripts/subset_font.py"
-      - ".github/workflows/font-subset.yml"
+      - ".github/workflows/subset-update.yml"
   workflow_dispatch:
 
 permissions:
