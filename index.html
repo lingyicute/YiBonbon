@@ -626,14 +626,14 @@
 
   /* ---------- Storage ---------- */
   const KEY = 'yibonbon.web.v1';
-  const load = () => {
+  const load = (fallbackRecords) => {
     try {
       const value = JSON.parse(localStorage.getItem(KEY));
       return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    } catch { return {}; }
+    } catch { return { records: fallbackRecords }; }
   };
-  function readStore() {
-    const saved = load();
+  function readStore(fallbackRecords) {
+    const saved = load(fallbackRecords);
     const store = {
       mode: saved.mode === 'light' || saved.mode === 'dark' ? saved.mode : null,
       hue: Number.isInteger(saved.hue) && saved.hue >= 0 && saved.hue < PALETTES.length ? saved.hue : 0,
@@ -654,13 +654,21 @@
   }
   const store = readStore();
   // 多个页面共用一个键，只写回本次改动，避免旧页面覆盖新成绩或恢复已清除的记录。
-  function save(field) {
-    const latest = readStore();
+  let unsavedRecords = false;
+  function save(field, latest = readStore()) {
     latest[field] = store[field];
-    try { localStorage.setItem(KEY, JSON.stringify(latest)); } catch {}
+    try {
+      localStorage.setItem(KEY, JSON.stringify(latest));
+      if (field === 'records') unsavedRecords = false;
+    } catch {
+      if (field === 'records') unsavedRecords = true;
+    }
   }
   addEventListener('storage', e => {
-    if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) store.records = readStore().records;
+    if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) {
+      store.records = readStore(store.records).records;
+      unsavedRecords = false;
+    }
   });
 
   /* @core:start — 寻糖核心：生成器 + 逻辑求解器（纯函数，无 DOM 依赖，tests/ 会直接提取这段代码做验证） */
@@ -1751,10 +1759,13 @@
     clearTimeout(hintTimer);
     updateButtons();
     const time = Math.round(acc);
+    // storage 事件可能还在队列里；结算和写回使用同一份最新快照。
+    const latest = readStore(store.records);
+    if (!unsavedRecords) store.records = latest.records;
     const prev = store.records[diff];
     const isBest = !prev || time < prev.time;
     store.records[diff] = { time: isBest ? time : prev.time, wins: (prev ? prev.wins : 0) + 1 };
-    save('records');
+    save('records', latest);
     boardEl.classList.add('won');
     let order = 0;
     cells.forEach((c, i) => { c.classList.remove('hint'); if (st[i] === 2) c.style.setProperty('--d', (order++ * 90) + 'ms'); });

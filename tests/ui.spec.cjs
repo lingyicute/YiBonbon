@@ -84,6 +84,23 @@ const MULBERRY = Core.mulberry32.toString();
   const rec = await page.evaluate(() => JSON.parse(localStorage.getItem('yibonbon.web.v1')).records.easy);
   assert.equal(rec.wins, 1);
 
+  // 另一页已写入成绩，但 storage 事件还未送达时通关，不能用旧快照覆盖它
+  await page.reload();
+  await page.click('#readyBtn');
+  const records = await page.evaluate(({ n, solution }) => {
+    const key = 'yibonbon.web.v1';
+    const records = { easy: { time: 0, wins: 3 }, hard: { time: 12345, wins: 2 } };
+    localStorage.setItem(key, JSON.stringify({ records }));
+    const cells = document.querySelectorAll('.cell');
+    solution.forEach((x, r) => {
+      const c = cells[r * n + x];
+      c.click(); c.click();
+    });
+    return JSON.parse(localStorage.getItem(key)).records;
+  }, puzzle);
+  assert.deepEqual(records, { easy: { time: 0, wins: 4 }, hard: { time: 12345, wins: 2 } });
+  await page.waitForSelector('#scrim.open');
+
   // 5) 切换难度
   await page.click('#dActions button:first-child');
   await page.click('#chips .chip:nth-child(3)');
@@ -133,6 +150,24 @@ const MULBERRY = Core.mulberry32.toString();
   await page.click('[data-act="records"]');
   assert.equal(await page.locator('.rec-row .v b').count(), 0);
   await other.close();
+
+  // 无法持久化时，连续通关仍应累计本页的成绩
+  await page.reload();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('quota'); }; });
+  for (let wins = 1; wins <= 2; wins++) {
+    await page.click('#readyBtn');
+    const reg = await cells.evaluateAll(list => list.map(c => Number(c.style.getPropertyValue('--rc').match(/\d+/)[0])));
+    await page.evaluate(({ n, solution }) => {
+      const cells = document.querySelectorAll('.cell');
+      solution.forEach((x, r) => {
+        const c = cells[r * n + x];
+        c.click(); c.click();
+      });
+    }, { n: 6, solution: Core.findSolution(6, reg) });
+    await page.waitForSelector('#scrim.open');
+    assert.equal(await page.locator('.result strong').last().textContent(), String(wins));
+    if (wins === 1) await page.click('#dActions .filled');
+  }
 
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
