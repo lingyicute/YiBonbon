@@ -175,7 +175,6 @@ const MULBERRY = Core.mulberry32.toString();
   await page.click('#menuBtn');
   await page.click('[data-act="records"]');
   assert.equal(await page.locator('.rec-row .v b').count(), 0);
-  await other.close();
 
   // 无法持久化时，连续通关仍应累计本页的成绩
   await page.reload();
@@ -192,8 +191,17 @@ const MULBERRY = Core.mulberry32.toString();
     }, { n: 6, solution: Core.findSolution(6, reg) });
     await page.waitForSelector('#scrim.open');
     assert.equal(await page.locator('.result strong').last().textContent(), String(wins));
-    if (wins === 1) await page.click('#dActions .filled');
+    if (wins === 1) {
+      // 另一页只更改设置，不能丢掉本页未能写入的第一次通关。
+      await page.evaluate(() => {
+        addEventListener('storage', () => { window.themeSaved = true; }, { once: true });
+      });
+      await other.click('#themeBtn');
+      await page.waitForFunction(() => window.themeSaved);
+      await page.click('#dActions .filled');
+    }
   }
+  await other.close();
 
   // 页面隐藏时开始不计时；恢复后只累计可见且没有弹窗的时间
   await page.reload();

@@ -664,8 +664,14 @@
       if (field === 'records') unsavedRecords = true;
     }
   }
+  function recordsIn(raw) {
+    try { return JSON.stringify(JSON.parse(raw)?.records ?? {}); }
+    catch { return null; }
+  }
   addEventListener('storage', e => {
     if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) {
+      // 别页只改设置时，保留本页因写入失败而暂存在内存里的成绩。
+      if (unsavedRecords && e.newValue !== null && recordsIn(e.oldValue) === recordsIn(e.newValue)) return;
       store.records = readStore(store.records).records;
       unsavedRecords = false;
     }
