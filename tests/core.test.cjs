@@ -94,3 +94,17 @@ test('已知糖果重复、冲突或越界时不能判定为解，也不给提�
     assert.equal(Core.hint(n, reg, given), null);
   }
 });
+
+test('计入预设解后不重复计数，首个不同解与完整搜索一致', () => {
+  const rnd = Core.mulberry32(101);
+  for (const n of [6, 8, 10, 12]) {
+    for (let i = 0; i < 20; i++) {
+      const cols = Core.placeCandies(n, rnd);
+      const reg = Core.growRegions(n, cols, rnd);
+      const full = Core.countWithAlt(n, reg, cols, 2);
+      assert.deepEqual(Core.countWithAlt(n, reg, cols, 2, true), full);
+    }
+  }
+  const { n, reg, solution } = Core.generate('easy', rnd);
+  assert.deepEqual(Core.countWithAlt(n, reg, solution, 2, true), { count: 1, alt: null });
+});

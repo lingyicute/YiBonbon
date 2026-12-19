@@ -1036,8 +1036,9 @@
 
     /* ---------- 爬山法：微调区域边界，直到解唯一 ---------- */
     // 返回解的个数（最多数到 limit），alt 为第一个与 intended 不同的解的各行列号
-    function countWithAlt(n, reg, intended, limit) {
-      let count = 0, alt = null;
+    function countWithAlt(n, reg, intended, limit, knownSolution = false) {
+      // 出题时边界调整不会移动预设糖果，可先计入这个解，只需再找一个不同的解。
+      let count = knownSolution ? 1 : 0, alt = null;
       const pool = [];                       // 每一层递归复用同一份状态缓冲，避免每个分支节点都新分配
       const cnt = new Int16Array(n);         // 选分支区域用的计数缓冲：只在分支前使用，可以跨节点复用
       function search(s, depth) {
@@ -1045,11 +1046,12 @@
         propagate(s, 2, null, null);
         if (s.contra) return;
         if (s.placed === n) {
+          const different = s.pl.some(c => c % n !== intended[(c / n) | 0]);
+          if (knownSolution && !different) return;
           count++;
-          if (!alt) {
-            const cur = new Array(n);
-            for (const c of s.pl) cur[(c / n) | 0] = c % n;
-            for (let i = 0; i < n; i++) if (cur[i] !== intended[i]) { alt = cur; break; }
+          if (!alt && different) {
+            alt = new Array(n);
+            for (const c of s.pl) alt[(c / n) | 0] = c % n;
           }
           return;
         }
@@ -1119,7 +1121,7 @@
       return (n - s.placed) * 500 + c;
     }
     function climb(n, reg, cols, rnd, maxSteps) {
-      let cur = countWithAlt(n, reg, cols, 2);
+      let cur = countWithAlt(n, reg, cols, 2, true);
       if (cur.count === 1) return true;
       let score = looseness(n, reg);
       for (let step = 0; step < maxSteps; step++) {
@@ -1129,7 +1131,7 @@
         const sc = looseness(n, reg);
         if (sc > score) { reg[m.c] = m.from; continue; }
         score = sc;
-        cur = countWithAlt(n, reg, cols, 2);
+        cur = countWithAlt(n, reg, cols, 2, true);
         if (cur.count === 1) return true;
       }
       return false;
