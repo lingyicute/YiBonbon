@@ -48,6 +48,9 @@ for (const level of Object.keys(Core.LEVELS)) {
       const res = Core.analyze(p.n, p.reg, cfg.cap, null, false);
       assert.ok(res.solved, '逻辑可解');
       assert.ok(res.top >= cfg.need, '难度达标');
+      assert.deepEqual(p.rating, { top: res.top, uses: res.uses });
+      assert.ok(p.rating.uses[cfg.need] >= cfg.minUses);
+      assert.deepEqual(p.solution, Core.findSolution(p.n, p.reg), '独立穷举与存储解一致');
       const got = new Array(p.n);
       res.state.pl.forEach(c => { got[(c / p.n) | 0] = c % p.n; });
       assert.deepEqual(got, p.solution, '推理结果与唯一解一致');

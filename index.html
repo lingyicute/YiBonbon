@@ -1178,16 +1178,9 @@
             const reg = growRegions(n, cols, rnd);
             if (!reg) continue;
             if (!climb(n, reg, cols, rnd, 60 + n * 30)) continue;
-            // 从低等级往上试，得到「刚好够用」的最低推理等级
-            let top = 0, solved = false, res = null;
-            for (let cap = 2; cap <= cfg.cap; cap++) {
-              res = analyze(n, reg, cap, null, false);
-              if (res.solved) { solved = true; top = res.top; break; }
-            }
-            if (!solved) continue;
-            if (top < cfg.need) continue;
-            if (cfg.need === 2 && res.uses[2] < cfg.minUses) continue;
-            if (cfg.need >= 3 && res.uses[cfg.need] < cfg.minUses) continue;
+            // 每轮推理优先尝试低等级规则，实际用到的最高等级就是解题所需的最低上限。
+            const res = analyze(n, reg, cfg.cap, null, false);
+            if (!res.solved || res.top < cfg.need || res.uses[cfg.need] < cfg.minUses) continue;
             return finish(n, reg, level, res);
           } while (Date.now() - t0 < budgetMs);
           return null;
@@ -1195,7 +1188,8 @@
       };
     }
     function finish(n, reg, level, res) {
-      const sol = findSolution(n, reg);
+      const sol = new Array(n);
+      for (const c of res.state.pl) sol[(c / n) | 0] = c % n;
       return { level, n, reg: Array.from(reg), solution: sol, rating: { top: res.top, uses: res.uses } };
     }
     function generate(level, rnd) {
