@@ -1140,7 +1140,7 @@
       for (let i = 0; i < n * n; i++) c += s.cand[i];
       return (n - s.placed) * 500 + c;
     }
-    function climb(n, reg, cols, rnd, maxSteps) {
+    function* climb(n, reg, cols, rnd, maxSteps) {
       let cur = countWithAlt(n, reg, cols, 2, true);
       if (cur.count === 1) return true;
       // 区域编号就是预设糖果的行号；边界调整不改变行、列配对。
@@ -1148,6 +1148,7 @@
       for (let k = 0; k < n; k++) for (let r = 0; r < n; r++) colRegion[r * n + cols[k]] = k;
       let score = looseness(n, reg, colRegion, reach);
       for (let step = 0; step < maxSteps; step++) {
+        yield;  // 在两次边界调整之间检查时间预算，保留本轮进度
         const m = mutate(n, reg, cols, cur.alt, rnd);
         if (!m) continue;
         reg[m.c] = m.to;
@@ -1164,25 +1165,31 @@
     function makeGenerator(level, rnd) {
       const cfg = LEVELS[level];
       const n = cfg.size;
-      let attempts = 0;
+      let attempts = 0, pending = null, reg;
       return {
         cfg, n,
         get attempts() { return attempts; },
         /** 在 budgetMs 毫秒内尽量多尝试；找到合格题目时返回，否则返回 null（稍后继续调用即可）。 */
         step(budgetMs) {
-          const t0 = Date.now();
+          const t0 = performance.now();
           do {
-            attempts++;
-            const cols = placeCandies(n, rnd);
-            if (!cols) continue;
-            const reg = growRegions(n, cols, rnd);
-            if (!reg) continue;
-            if (!climb(n, reg, cols, rnd, 60 + n * 30)) continue;
+            if (!pending) {
+              attempts++;
+              const cols = placeCandies(n, rnd);
+              if (!cols) continue;
+              reg = growRegions(n, cols, rnd);
+              if (!reg) continue;
+              pending = climb(n, reg, cols, rnd, 60 + n * 30);
+            }
+            const result = pending.next();
+            if (!result.done) continue;
+            pending = null;
+            if (!result.value) continue;
             // 每轮推理优先尝试低等级规则，实际用到的最高等级就是解题所需的最低上限。
             const res = analyze(n, reg, cfg.cap, null, false);
             if (!res.solved || res.top < cfg.need || res.uses[cfg.need] < cfg.minUses) continue;
             return finish(n, reg, level, res);
-          } while (Date.now() - t0 < budgetMs);
+          } while (performance.now() - t0 < budgetMs);
           return null;
         },
       };
@@ -1505,7 +1512,7 @@
       const t0 = performance.now();
       const p = gen.step(8);
       if (p) { cache[d] = p; cache['@gen'] = false; prefetchRun = null; return; }
-      // step() 至少会跑完一次完整尝试（专家难度可达数十毫秒）：按实际耗时退避，把后台出题的占空比压在 ~25% 以内，避免玩家操作卡顿
+      // 按时间片的实际耗时退避，把后台出题的占空比压在 ~25% 以内，避免玩家操作卡顿
       prefetchTimer = setTimeout(run, Math.max(40, (performance.now() - t0) * 3));
     };
     prefetchRun = run;

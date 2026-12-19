@@ -111,3 +111,17 @@ test('计入预设解后不重复计数，首个不同解与完整搜索一致',
   const { n, reg, solution } = Core.generate('easy', rnd);
   assert.deepEqual(Core.countWithAlt(n, reg, solution, 2, true), { count: 1, alt: null });
 });
+
+test('出题可在一次尝试中暂停，交错续跑不改变题目和尝试次数', () => {
+  const make = () => Core.makeGenerator('expert', Core.mulberry32(99));
+  const sliced = make();
+  assert.equal(sliced.step(0), null);
+  assert.equal(sliced.step(0), null);
+  assert.equal(sliced.attempts, 1);
+  const whole = make();
+  const expected = whole.step(Infinity);
+  let result = null;
+  for (let i = 0; !result && i < whole.attempts * 422; i++) result = sliced.step(0);
+  assert.deepEqual(result, expected);
+  assert.equal(sliced.attempts, whole.attempts);
+});
