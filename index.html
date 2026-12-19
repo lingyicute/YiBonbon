@@ -1636,7 +1636,7 @@
     gridEl.inert = false;
     veilEl.inert = true;
     veilEl.classList.add('hide');
-    lastTs = performance.now();
+    resume();
     clearInterval(tickId); tickId = setInterval(tick, 250);   // 只在真正计时的阶段才需要轮询
     updateButtons();
     cells[0].focus({ preventScroll: true });

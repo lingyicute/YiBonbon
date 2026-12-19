@@ -169,6 +169,31 @@ const MULBERRY = Core.mulberry32.toString();
     if (wins === 1) await page.click('#dActions .filled');
   }
 
+  // 页面隐藏时开始不计时；恢复后只累计可见且没有弹窗的时间
+  await page.reload();
+  await page.waitForSelector('#readyBtn');
+  const times = await page.evaluate(() => {
+    let now = 0, hidden = true;
+    performance.now = () => now;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    const visibility = value => {
+      hidden = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    document.querySelector('#readyBtn').click();
+    now = 5000; visibility(false);
+    now = 6500; visibility(true);
+    const clock = document.querySelector('#time');
+    const first = clock.textContent;
+    now = 9000; visibility(false);
+    document.querySelector('#menuBtn').click();
+    document.querySelector('[data-act="help"]').click();
+    now = 15000; document.querySelector('#dActions button').click();
+    now = 15800; visibility(true);
+    return [first, clock.textContent];
+  });
+  assert.deepEqual(times, ['00:01', '00:02']);
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
