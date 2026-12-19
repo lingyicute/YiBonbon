@@ -543,11 +543,11 @@
   </div>
 </header>
 
-<div class="popover" id="palettePop" role="dialog" aria-label="选择配色">
+<div class="popover" inert id="palettePop" role="dialog" aria-label="选择配色">
   <h3>选择配色</h3>
   <div class="swatches" id="swatches" role="radiogroup"></div>
 </div>
-<div class="popover" id="menuPop" role="menu">
+<div class="popover" inert id="menuPop" role="menu">
   <button class="menu-item" role="menuitem" data-act="help"><svg><use href="#i-help"/></svg>玩法说明</button>
   <button class="menu-item" role="menuitem" data-act="records"><svg><use href="#i-trophy"/></svg>最佳成绩</button>
   <button class="menu-item" role="menuitem" data-act="clear"><svg><use href="#i-trash"/></svg>清除记录</button>
@@ -595,7 +595,7 @@
 
 <div class="snack" id="snack" role="status" aria-live="polite"></div>
 
-<div class="scrim" id="scrim" aria-hidden="true">
+<div class="scrim" inert id="scrim" aria-hidden="true">
   <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dTitle">
     <div class="d-icon" id="dIcon"></div>
     <h2 id="dTitle"></h2>
@@ -1261,6 +1261,7 @@
     pops.forEach(p => {
       if (p === except) return;
       if (p.el.contains(document.activeElement)) p.btn.focus({ preventScroll: true });
+      p.el.inert = true;
       p.el.classList.remove('open');
       p.btn.setAttribute('aria-expanded', 'false');
     });
@@ -1276,6 +1277,7 @@
         p.el.style.top = (r.bottom + 6) + 'px';
         p.el.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px';
       }
+      p.el.inert = !open;
       p.el.classList.toggle('open', open);
       p.btn.setAttribute('aria-expanded', open);
     });
@@ -1305,6 +1307,7 @@
     });
     if (!dialogOpen) returnFocus = document.activeElement;
     dialogOpen = true; pause(); setInert(true);
+    scrim.inert = false;
     scrim.classList.add('open'); scrim.setAttribute('aria-hidden', 'false');
     setTimeout(() => { if (dialogOpen) box.lastChild?.focus({ preventScroll: true }); }, 50);   // 50ms 内已被关掉的话不要再抢焦点
   }
@@ -1312,6 +1315,7 @@
     dialogOpen = false; setInert(false);
     if (returnFocus && returnFocus.isConnected && returnFocus !== document.body) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
+    scrim.inert = true;
     scrim.classList.remove('open'); scrim.setAttribute('aria-hidden', 'true');
     resume();
   }
@@ -1565,6 +1569,7 @@
     gridEl.replaceChildren(fragment);
     setTimeout(() => { if (puzzle === p) gridEl.classList.remove('deal'); }, (2 * n) * 16 + 600);
     phase = 'ready';
+    veilEl.inert = false;
     veilEl.classList.remove('busy');
     updateHUD(); updateButtons();
     schedulePrefetch();
@@ -1575,6 +1580,7 @@
     if (phase !== 'ready') return;
     phase = 'playing';
     gridEl.inert = false;
+    veilEl.inert = true;
     veilEl.classList.add('hide');
     lastTs = performance.now();
     clearInterval(tickId); tickId = setInterval(tick, 250);   // 只在真正计时的阶段才需要轮询

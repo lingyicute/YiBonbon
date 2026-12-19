@@ -25,6 +25,7 @@ const MULBERRY = Core.mulberry32.toString();
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.locator('.cell:focus').count(), 0, '开始前不能进入遮罩下的棋盘');
   await page.click('#readyBtn');
+  await page.focus('#readyBtn');  // 淡出中的遮罩不应再接收焦点
   assert.equal(await page.locator('.cell:focus').getAttribute('data-i'), '0');
 
   const puzzle = Core.generate('easy', Core.mulberry32(SEED));
@@ -34,11 +35,13 @@ const MULBERRY = Core.mulberry32.toString();
   await page.click('#menuBtn');
   await page.focus('[data-act="help"]');
   await page.keyboard.press('Escape');
+  await page.focus('[data-act="help"]');
   assert.equal(await page.locator('#menuBtn:focus').count(), 1);
   await page.keyboard.press('Enter');
   await page.click('[data-act="help"]');
   await page.waitForSelector('#dActions button:focus');
   await page.keyboard.press('Escape');
+  await page.focus('#dActions button');
   assert.equal(await page.locator('#menuBtn:focus').count(), 1);
 
   // 1) 点击循环：空 → 标记 → 糖 → 空
