@@ -1493,13 +1493,21 @@
   /* ---- 计时 ---- */
   function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
   function tick() {
-    if (lastTs === null) return;
     const t = performance.now(); acc += t - lastTs; lastTs = t;
     setText(timeEl, fmt(acc));
   }
-  function pause() { if (lastTs !== null) { tick(); lastTs = null; } }
+  function scheduleTick() {
+    // 只在显示值将要变化时唤醒，实际用时始终以 performance.now() 为准。
+    tickId = setTimeout(() => { tick(); scheduleTick(); }, Math.ceil(1000 - acc % 1000));
+  }
+  function pause() {
+    if (lastTs === null) return;
+    clearTimeout(tickId); tick(); lastTs = null;
+  }
   function resume() {
-    if (phase === 'playing' && !dialogOpen && !document.hidden && lastTs === null) lastTs = performance.now();
+    if (phase !== 'playing' || dialogOpen || document.hidden || lastTs !== null) return;
+    lastTs = performance.now();
+    scheduleTick();
   }
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
 
@@ -1566,7 +1574,7 @@
   function newGame() {
     const my = ++genId;
     stopPrefetch();
-    clearInterval(tickId); hideSnack(); clearTimeout(hintTimer);
+    clearTimeout(tickId); hideSnack(); clearTimeout(hintTimer);
     phase = 'loading'; acc = 0; lastTs = null; hist = []; st = []; puzzle = null;
     hintsLeft = HINT_LIMIT; hintsUsed = 0;
     markChips();
@@ -1637,7 +1645,6 @@
     veilEl.inert = true;
     veilEl.classList.add('hide');
     resume();
-    clearInterval(tickId); tickId = setInterval(tick, 250);   // 只在真正计时的阶段才需要轮询
     updateButtons();
     cells[0].focus({ preventScroll: true });
   };
@@ -1756,7 +1763,7 @@
 
   /* ---- 胜利 ---- */
   function win() {
-    phase = 'over'; pause(); tick(); clearInterval(tickId); hideSnack();
+    phase = 'over'; pause(); hideSnack();
     clearTimeout(hintTimer);
     updateButtons();
     const time = Math.round(acc);
