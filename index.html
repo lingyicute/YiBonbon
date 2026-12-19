@@ -987,11 +987,11 @@
     }
 
     // 反复应用规则，直到解完、出现矛盾或没有规则可用（cap 限定允许使用的最高等级）
-    function propagate(s, cap, log, uses) {
+    function propagate(s, cap, log, uses, firstOnly = false) {
       for (;;) {
         if (s.contra) return;
         if (s.placed === s.n) return;
-        if (ruleSingles(s, log)) { if (uses) uses[1]++; continue; }
+        if (ruleSingles(s, log)) { if (uses) uses[1]++; if (firstOnly) return; continue; }
         if (s.contra) return;
         if (cap >= 2 && ruleLocked(s, log)) { if (uses) uses[2]++; continue; }
         if (s.contra) return;
@@ -1019,7 +1019,7 @@
     }
 
     /** 用不超过 cap 级的推理尝试解题。given：已经确认有糖的格子（用于提示）。 */
-    function analyze(n, reg, cap, given, wantLog) {
+    function analyze(n, reg, cap, given, wantLog, firstOnly = false) {
       const s = newState(n, reg);
       if (given) for (const c of given) {
         if (!Number.isInteger(c) || !s.cand[c]) { s.contra = true; break; }
@@ -1027,7 +1027,7 @@
       }
       const log = wantLog ? [] : null;
       const uses = [0, 0, 0, 0, 0];
-      propagate(s, cap, log, uses);
+      propagate(s, cap, log, uses, firstOnly);
       const solved = !s.contra && s.placed === n;
       let top = 0;
       for (let l = 1; l <= 4; l++) if (uses[l]) top = l;
@@ -1183,15 +1183,11 @@
      * 从最简单的推理开始，找到第一个能被证明的落糖位置，并返回所需的最高推理等级。
      */
     function hint(n, reg, given) {
-      for (let cap = 2; cap <= 4; cap++) {
-        const res = analyze(n, reg, cap, given, true);
-        const idx = res.log.findIndex(e => e.place !== undefined);
-        if (idx < 0) continue;
-        let level = 1;
-        for (let i = 0; i <= idx; i++) if (res.log[i].level > level) level = res.log[i].level;
-        return { cell: res.log[idx].place, rule: res.log[idx].rule, level };
-      }
-      return null;
+      // propagate 每轮都从最简单的规则开始，首次落糖前用到的最高等级就是提示等级。
+      const res = analyze(n, reg, 4, given, true, true);
+      const last = res.log[res.log.length - 1];
+      if (last?.place === undefined) return null;
+      return { cell: last.place, rule: last.rule, level: res.top };
     }
 
     return { LEVELS, mulberry32, placeCandies, growRegions, countSolutions, findSolution, analyze, makeGenerator, generate, hint, countWithAlt };

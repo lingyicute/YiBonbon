@@ -74,8 +74,14 @@ test('提示：始终指向唯一解中的格子，且依次采纳后可以走�
       assert.ok(h, '总有下一步');
       assert.ok(sol.has(h.cell), '提示格必然有糖');
       assert.ok(!given.includes(h.cell));
+      const { log } = Core.analyze(p.n, p.reg, 4, given, true);
+      const first = log.findIndex(e => e.place !== undefined);
+      assert.equal(h.cell, log[first].place);
+      assert.equal(h.rule, log[first].rule);
+      assert.equal(h.level, Math.max(...log.slice(0, first + 1).map(e => e.level)));
       given.push(h.cell);
     }
+    assert.equal(Core.hint(p.n, p.reg, given), null);
   }
 });
 
