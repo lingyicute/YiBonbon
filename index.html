@@ -1495,6 +1495,7 @@
     boardEl.classList.toggle('dense', n >= 10);
     boardEl.classList.remove('won');
     gridEl.style.setProperty('--cols', n);
+    gridEl.inert = true;
     gridEl.className = 'grid skeleton';
     const fragment = document.createDocumentFragment();
     cells = [];
@@ -1568,6 +1569,7 @@
   readyBtn.onclick = () => {
     if (phase !== 'ready') return;
     phase = 'playing';
+    gridEl.inert = false;
     veilEl.classList.add('hide');
     lastTs = performance.now();
     clearInterval(tickId); tickId = setInterval(tick, 250);   // 只在真正计时的阶段才需要轮询

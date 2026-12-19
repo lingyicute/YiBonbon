@@ -21,7 +21,11 @@ const MULBERRY = Core.mulberry32.toString();
 
   await page.waitForSelector('#readyBtn', { state: 'visible' });
   assert.equal(await page.locator('.cell').count(), 36, '简单难度是 6×6');
+  await page.focus('#readyBtn');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('.cell:focus').count(), 0, '开始前不能进入遮罩下的棋盘');
   await page.click('#readyBtn');
+  assert.equal(await page.locator('.cell:focus').getAttribute('data-i'), '0');
 
   const puzzle = Core.generate('easy', Core.mulberry32(SEED));
   const cells = page.locator('.cell');
