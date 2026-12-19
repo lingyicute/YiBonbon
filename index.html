@@ -1437,7 +1437,7 @@
   let hintsLeft = HINT_LIMIT, hintsUsed = 0, hintTimer = 0;
   let acc = 0, lastTs = null, tickId = 0, genId = 0, regionHue = [];
   const cache = {};                   // 预先生成好的下一局（按难度）
-  let prefetchTimer = 0, prefetchRun = null;
+  let prefetchTimer = 0, prefetch = null;
 
   gridEl.addEventListener('click', (e) => {
     const c = e.target.closest('.cell');
@@ -1530,26 +1530,22 @@
 
   /* ---- 出题（分片执行，避免卡住界面） ---- */
   function schedulePrefetch() {
-    clearTimeout(prefetchTimer);
-    if (cache[diff] || cache['@gen']) return;
+    if (cache[diff] || prefetch) return;
     const d = diff;
     const gen = Core.makeGenerator(d, Math.random);
-    cache['@gen'] = true;
     const run = () => {
       if (document.hidden) return;                 // 隐藏的标签页不再轮询；重新可见时由 visibilitychange 唤醒
-      if (phase === 'loading') { prefetchTimer = setTimeout(run, 400); return; }
       const t0 = performance.now();
       const p = gen.step(8);
-      if (p) { cache[d] = p; cache['@gen'] = false; prefetchRun = null; return; }
+      if (p) { cache[d] = p; prefetch = null; return; }
       // 按时间片的实际耗时退避，把后台出题的占空比压在 ~25% 以内，避免玩家操作卡顿
       prefetchTimer = setTimeout(run, Math.max(40, (performance.now() - t0) * 3));
     };
-    prefetchRun = run;
+    prefetch = { d, gen, run };
     prefetchTimer = setTimeout(run, 600);
   }
-  function stopPrefetch() { clearTimeout(prefetchTimer); prefetchRun = null; cache['@gen'] = false; }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && prefetchRun) { clearTimeout(prefetchTimer); prefetchTimer = setTimeout(prefetchRun, 200); }
+    if (!document.hidden && prefetch) { clearTimeout(prefetchTimer); prefetchTimer = setTimeout(prefetch.run, 200); }
   });
 
   function buildSkeleton(size) {
@@ -1573,7 +1569,10 @@
 
   function newGame() {
     const my = ++genId;
-    stopPrefetch();
+    // 同难度重开时，前台接手尚未完成的预生成任务，保留爬山进度。
+    clearTimeout(prefetchTimer);
+    const pending = prefetch?.d === diff ? prefetch.gen : null;
+    prefetch = null;
     clearTimeout(tickId); hideSnack(); clearTimeout(hintTimer);
     phase = 'loading'; acc = 0; lastTs = null; hist = []; st = []; puzzle = null;
     hintsLeft = HINT_LIMIT; hintsUsed = 0;
@@ -1593,7 +1592,7 @@
       }
     };
     if (cache[d]) { setTimeout(() => done(cache[d]), 0); return; }
-    const gen = Core.makeGenerator(d, Math.random);
+    const gen = pending || Core.makeGenerator(d, Math.random);
     const loop = () => {
       if (my !== genId) return;
       const p = gen.step(14);
