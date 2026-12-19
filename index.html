@@ -1021,7 +1021,10 @@
     /** 用不超过 cap 级的推理尝试解题。given：已经确认有糖的格子（用于提示）。 */
     function analyze(n, reg, cap, given, wantLog) {
       const s = newState(n, reg);
-      if (given) for (const c of given) putCandy(s, c);
+      if (given) for (const c of given) {
+        if (!Number.isInteger(c) || !s.cand[c]) { s.contra = true; break; }
+        putCandy(s, c);
+      }
       const log = wantLog ? [] : null;
       const uses = [0, 0, 0, 0, 0];
       propagate(s, cap, log, uses);

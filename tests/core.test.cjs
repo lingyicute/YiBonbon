@@ -78,3 +78,13 @@ test('提示：始终指向唯一解中的格子，且依次采纳后可以走�
     }
   }
 });
+
+test('已知糖果重复、冲突或越界时不能判定为解，也不给提示', () => {
+  const { n, reg } = Core.generate('easy', Core.mulberry32(42));
+  for (const given of [Array(n).fill(0), [0, 3], [0, 2 * n], [0, n + 1], [-1], [n * n], [0.5]]) {
+    const res = Core.analyze(n, reg, 4, given, false);
+    assert.equal(res.solved, false);
+    assert.equal(res.state.contra, true);
+    assert.equal(Core.hint(n, reg, given), null);
+  }
+});
