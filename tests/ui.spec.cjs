@@ -90,6 +90,17 @@ const MULBERRY = Core.mulberry32.toString();
   await page.waitForSelector('#readyBtn', { state: 'visible', timeout: 20000 });
   assert.equal(await page.locator('.cell').count(), 100);
 
+  // 从游戏中重开时遮罩立即可聚焦；出题期间主动移走的焦点不应被抢回
+  await page.waitForSelector('#readyBtn:focus');
+  await page.evaluate(() => {
+    document.querySelector('#restartBtn').click();
+    document.querySelector('#menuBtn').click();
+    document.querySelector('[data-act="help"]').focus();
+  });
+  await page.waitForSelector('#readyBtn');
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('[data-act="help"]:focus').count(), 1);
+
   // 6) 通关动画期间打开清除记录弹窗，结算不能覆盖它，也不能读取已清除的成绩
   for (const clear of [true, false]) {
     await page.reload();

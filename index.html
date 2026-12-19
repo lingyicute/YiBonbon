@@ -259,6 +259,7 @@
     -webkit-backdrop-filter: blur(14px) saturate(.7); backdrop-filter: blur(14px) saturate(.7);
     transition: opacity .3s, visibility 0s .3s;
   }
+  .board-veil:not(.hide) { transition-delay: 0s; }
   .board-veil.hide { opacity: 0; visibility: hidden; pointer-events: none; }
   .veil-busy { display: none; flex-direction: column; align-items: center; gap: 14px; font-weight: 700; color: var(--on-surface-variant); }
   .board-veil.busy .veil-busy { display: flex; }
@@ -1528,7 +1529,15 @@
     updateHUD(); updateButtons();
 
     const d = diff;
-    const done = (p) => { if (my === genId) { delete cache[d]; present(p); } };
+    const focusBefore = document.activeElement;
+    const done = (p) => {
+      if (my !== genId) return;
+      delete cache[d];
+      present(p);
+      if (document.activeElement === focusBefore && !dialogOpen && !pops.some(p => p.el.classList.contains('open'))) {
+        readyBtn.focus({ preventScroll: true });
+      }
+    };
     if (cache[d]) { setTimeout(() => done(cache[d]), 0); return; }
     const gen = Core.makeGenerator(d, Math.random);
     const loop = () => {
@@ -1573,7 +1582,6 @@
     veilEl.classList.remove('busy');
     updateHUD(); updateButtons();
     schedulePrefetch();
-    setTimeout(() => { if (phase === 'ready') readyBtn.focus({ preventScroll: true }); }, 60);
   }
 
   readyBtn.onclick = () => {
