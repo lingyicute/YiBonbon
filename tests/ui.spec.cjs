@@ -125,8 +125,12 @@ const MULBERRY = Core.mulberry32.toString();
   await page.waitForSelector('#readyBtn', { state: 'visible', timeout: 20000 });
   assert.equal(await page.locator('.cell').count(), 100);
 
-  // 从游戏中重开时遮罩立即可聚焦；出题期间主动移走的焦点不应被抢回
+  // 开始前按 R 换题后，仍可直接用键盘开始
   await page.waitForSelector('#readyBtn:focus');
+  await page.keyboard.press('r');
+  await page.waitForSelector('#readyBtn:focus');
+
+  // 出题期间主动移走的焦点不应被抢回
   await page.evaluate(() => {
     document.querySelector('#restartBtn').click();
     document.querySelector('#menuBtn').click();

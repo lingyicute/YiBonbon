@@ -1578,6 +1578,8 @@
     hintsLeft = HINT_LIMIT; hintsUsed = 0;
     markChips();
     buildSkeleton(DIFFS[diff].n);
+    // 在开始按钮上按 R 时，先释放焦点，避免隐藏按钮后的异步失焦被当成用户移走了焦点。
+    if (document.activeElement === readyBtn) readyBtn.blur();
     veilEl.classList.add('busy'); veilEl.classList.remove('hide');
     updateHUD(); updateButtons();
 
