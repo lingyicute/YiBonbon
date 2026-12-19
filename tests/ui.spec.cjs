@@ -120,6 +120,20 @@ const MULBERRY = Core.mulberry32.toString();
     if (!clear) assert.equal(await page.locator('#dTitle').textContent(), '清除记录');
   }
 
+  // 旧页面切换主题不能恢复另一页已清除的成绩
+  const other = await ctx.newPage();
+  await other.goto('file://' + INDEX);
+  await other.click('#menuBtn');
+  await other.click('[data-act="clear"]');
+  await other.click('#dActions .filled');
+  await page.keyboard.press('Escape');
+  await page.click('#themeBtn');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yibonbon.web.v1')).records), {});
+  await page.click('#menuBtn');
+  await page.click('[data-act="records"]');
+  assert.equal(await page.locator('.rec-row .v b').count(), 0);
+  await other.close();
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');

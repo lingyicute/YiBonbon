@@ -632,24 +632,36 @@
       return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     } catch { return {}; }
   };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
-  const saved = load();
-  const store = {
-    mode: saved.mode === 'light' || saved.mode === 'dark' ? saved.mode : null,
-    hue: Number.isInteger(saved.hue) && saved.hue >= 0 && saved.hue < PALETTES.length ? saved.hue : 0,
-    diff: typeof saved.diff === 'string' && Object.prototype.hasOwnProperty.call(DIFFS, saved.diff) ? saved.diff : 'easy',
-    records: {},
-  };
-  if (saved.records && typeof saved.records === 'object' && !Array.isArray(saved.records)) {
-    Object.keys(DIFFS).forEach(k => {
-      const r = saved.records[k];
-      if (r && typeof r === 'object' && !Array.isArray(r)
-          && Number.isSafeInteger(r.time) && r.time >= 0
-          && Number.isSafeInteger(r.wins) && r.wins >= 1) {
-        store.records[k] = { time: r.time, wins: r.wins };
-      }
-    });
+  function readStore() {
+    const saved = load();
+    const store = {
+      mode: saved.mode === 'light' || saved.mode === 'dark' ? saved.mode : null,
+      hue: Number.isInteger(saved.hue) && saved.hue >= 0 && saved.hue < PALETTES.length ? saved.hue : 0,
+      diff: typeof saved.diff === 'string' && Object.prototype.hasOwnProperty.call(DIFFS, saved.diff) ? saved.diff : 'easy',
+      records: {},
+    };
+    if (saved.records && typeof saved.records === 'object' && !Array.isArray(saved.records)) {
+      Object.keys(DIFFS).forEach(k => {
+        const r = saved.records[k];
+        if (r && typeof r === 'object' && !Array.isArray(r)
+            && Number.isSafeInteger(r.time) && r.time >= 0
+            && Number.isSafeInteger(r.wins) && r.wins >= 1) {
+          store.records[k] = { time: r.time, wins: r.wins };
+        }
+      });
+    }
+    return store;
   }
+  const store = readStore();
+  // 多个页面共用一个键，只写回本次改动，避免旧页面覆盖新成绩或恢复已清除的记录。
+  function save(field) {
+    const latest = readStore();
+    latest[field] = store[field];
+    try { localStorage.setItem(KEY, JSON.stringify(latest)); } catch {}
+  }
+  addEventListener('storage', e => {
+    if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) store.records = readStore().records;
+  });
 
   /* @core:start — 寻糖核心：生成器 + 逻辑求解器（纯函数，无 DOM 依赖，tests/ 会直接提取这段代码做验证） */
   const Core = (() => {
@@ -1261,7 +1273,7 @@
   }
   $('#themeBtn').onclick = () => {
     store.mode = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    save(); applyTheme();
+    save('mode'); applyTheme();
   };
   mq.addEventListener?.('change', () => { if (!store.mode) applyTheme(); });
 
@@ -1271,7 +1283,7 @@
     b.className = 'swatch'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', p.name);
     b.style.background = HAS_OKLCH ? `oklch(.68 .14 ${p.h})` : oklchToHex(.68, .14, p.h);
     b.innerHTML = icon('check');
-    b.onclick = () => { store.hue = i; save(); applyTheme(); markSwatches(); };
+    b.onclick = () => { store.hue = i; save('hue'); applyTheme(); markSwatches(); };
     swatchBox.appendChild(b);
   });
   function markSwatches() {
@@ -1381,7 +1393,7 @@
       icon: 'trash', title: '清除记录', body: '<p style="text-align:center">确定要清除所有难度的最佳成绩吗？此操作无法撤销。</p>',
       actions: [
         { label: '取消' },
-        { label: '清除', primary: true, onClick: () => { store.records = {}; save(); } },
+        { label: '清除', primary: true, onClick: () => { store.records = {}; save('records'); } },
       ],
     });
   }
@@ -1491,7 +1503,7 @@
       b.setAttribute('aria-checked', k === diff);
       b.innerHTML = `${icon('check')}<span>${d.name}</span>`;
       b.title = `${d.n}×${d.n}`;
-      b.onclick = () => { if (k === diff) return; diff = k; store.diff = k; save(); newGame(); };
+      b.onclick = () => { if (k === diff) return; diff = k; store.diff = k; save('diff'); newGame(); };
       box.appendChild(b);
     });
   }
@@ -1742,7 +1754,7 @@
     const prev = store.records[diff];
     const isBest = !prev || time < prev.time;
     store.records[diff] = { time: isBest ? time : prev.time, wins: (prev ? prev.wins : 0) + 1 };
-    save();
+    save('records');
     boardEl.classList.add('won');
     let order = 0;
     cells.forEach((c, i) => { c.classList.remove('hint'); if (st[i] === 2) c.style.setProperty('--d', (order++ * 90) + 'ms'); });
