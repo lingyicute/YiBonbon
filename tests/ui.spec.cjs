@@ -61,10 +61,14 @@ const MULBERRY = Core.mulberry32.toString();
   assert.equal(await tabCell.getAttribute('data-i'), String(a + 6));
   await cells.nth(a + (a % 6 < 5 ? 1 : -1)).click(); await cells.nth(a + (a % 6 < 5 ? 1 : -1)).click();
   assert.ok(await page.locator('.cell.bad').count() >= 2, '相邻的两颗糖要标红');
+  await cells.nth(35).click({ button: 'right' });
+  await page.click('#undoBtn');
+  await page.click('#hintBtn');
+  assert.equal(await page.locator('#hintBadge').textContent(), '3', '只改标记再撤销，冲突仍阻止使用提示');
   await page.click('#resetBtn');
   assert.equal(await page.locator('.cell.s2').count(), 0);
   await page.click('#undoBtn');
-  assert.ok((await page.locator('.cell.s2').count()) >= 2, '撤销恢复清空前的状态');
+  assert.equal(await page.locator('.cell.s2.bad').count(), 2, '撤销清空后恢复糖果和冲突');
   await page.click('#resetBtn');
 
   // 3) 提示：指向唯一解里的格子
