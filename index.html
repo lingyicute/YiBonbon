@@ -1726,12 +1726,13 @@
   resetBtn.onclick = resetBoard;
 
   /* ---------- Keyboard ---------- */
-  function focusCell(i) {
-    if (focusIndex !== i && cells[focusIndex]) cells[focusIndex].tabIndex = -1;
+  gridEl.addEventListener('focusin', (e) => {
+    const i = cells.indexOf(e.target);
+    if (i < 0 || focusIndex === i) return;
+    cells[focusIndex].tabIndex = -1;
     cells[i].tabIndex = 0;
     focusIndex = i;
-    cells[i].focus();
-  }
+  });
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typeof e.key !== 'string') return;
     if (e.key === 'Escape') { if (dialogOpen) closeDialog(); closePops(); return; }
@@ -1742,10 +1743,10 @@
     const step = { arrowup: [-1, 0], w: [-1, 0], arrowdown: [1, 0], s: [1, 0], arrowleft: [0, -1], a: [0, -1], arrowright: [0, 1], d: [0, 1] }[k];
     if (step && phase === 'playing') {
       e.preventDefault();
-      if (cur < 0) { focusCell(0); return; }
+      if (cur < 0) { cells[0].focus(); return; }
       const r = ((cur / n) | 0) + step[0], x = (cur % n) + step[1];
       if (r < 0 || r >= n || x < 0 || x >= n) return;
-      focusCell(r * n + x);
+      cells[r * n + x].focus();
     } else if (e.repeat) { return; }
     else if (k === 'r') { newGame(); }
     else if (k === 'h') { useHint(); }

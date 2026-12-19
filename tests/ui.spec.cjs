@@ -41,6 +41,10 @@ const MULBERRY = Core.mulberry32.toString();
   // 2) 冲突高亮 + 撤销
   const a = puzzle.solution[0];
   await cells.nth(a).click(); await cells.nth(a).click();
+  const tabCell = page.locator('.cell[tabindex="0"]');
+  assert.equal(await tabCell.getAttribute('data-i'), String(a));
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await tabCell.getAttribute('data-i'), String(a + 6));
   await cells.nth(a + (a % 6 < 5 ? 1 : -1)).click(); await cells.nth(a + (a % 6 < 5 ? 1 : -1)).click();
   assert.ok(await page.locator('.cell.bad').count() >= 2, '相邻的两颗糖要标红');
   await page.click('#resetBtn');
@@ -52,6 +56,7 @@ const MULBERRY = Core.mulberry32.toString();
   // 3) 提示：指向唯一解里的格子
   await page.click('#hintBtn');
   const hinted = await page.locator('.cell.hint').first().getAttribute('data-i');
+  assert.equal(await tabCell.getAttribute('data-i'), hinted, 'Tab 应回到提示格');
   assert.ok(puzzle.solution.some((c, r) => r * 6 + c === Number(hinted)), '提示格有糖');
   assert.equal(await page.locator('#hintBadge').textContent(), '2');
 
