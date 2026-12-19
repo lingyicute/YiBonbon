@@ -1111,10 +1111,30 @@
       }
       return null;
     }
+    // 仅用于评分：预设解把每条行/列与一个区域配对。候选格给出边「区域 → 所在线的配对区域」。
+    // 若 a → b 而 b 不能到达 a，则从 b 可达的 k 个区域恰好占满自己的 k 条线，可用规则 3 排除此格。
+    // 反之，环上的边能通过轮换配对保留，不会被该方向的联合规则排除。
+    function pruneSets(s, colRegion, reach) {
+      const { n, reg, cand } = s;
+      let changed = false;
+      for (const lines of [geom(n).row, colRegion]) {
+        reach.fill(0);
+        for (let i = 0; i < cand.length; i++) if (cand[i]) reach[reg[i]] |= 1 << lines[i];
+        for (let k = 0; k < n; k++) {
+          for (let a = 0; a < n; a++) if (reach[a] & (1 << k)) reach[a] |= reach[k];
+        }
+        for (let i = 0; i < cand.length; i++) {
+          if (cand[i] && !(reach[lines[i]] & (1 << reg[i]))) { cand[i] = 0; changed = true; }
+        }
+      }
+      return changed;
+    }
     // 评分：只用规则 1~3 推理后，还剩多少未确定的格子（越小越接近唯一解）
-    function looseness(n, reg) {
+    function looseness(n, reg, colRegion, reach) {
       const s = newState(n, reg);
-      propagate(s, 3, null, null);
+      do {
+        propagate(s, 2, null, null);
+      } while (!s.contra && n - s.placed >= 4 && pruneSets(s, colRegion, reach));
       if (s.contra) return 1e9;
       let c = 0;
       for (let i = 0; i < n * n; i++) c += s.cand[i];
@@ -1123,12 +1143,15 @@
     function climb(n, reg, cols, rnd, maxSteps) {
       let cur = countWithAlt(n, reg, cols, 2, true);
       if (cur.count === 1) return true;
-      let score = looseness(n, reg);
+      // 区域编号就是预设糖果的行号；边界调整不改变行、列配对。
+      const colRegion = new Uint8Array(n * n), reach = new Int32Array(n);
+      for (let k = 0; k < n; k++) for (let r = 0; r < n; r++) colRegion[r * n + cols[k]] = k;
+      let score = looseness(n, reg, colRegion, reach);
       for (let step = 0; step < maxSteps; step++) {
         const m = mutate(n, reg, cols, cur.alt, rnd);
         if (!m) continue;
         reg[m.c] = m.to;
-        const sc = looseness(n, reg);
+        const sc = looseness(n, reg, colRegion, reach);
         if (sc > score) { reg[m.c] = m.from; continue; }
         score = sc;
         cur = countWithAlt(n, reg, cols, 2, true);
