@@ -815,7 +815,6 @@
           row, col,
           rc: new Int16Array(n), cc: new Int16Array(n), kc: new Int16Array(n),
           rl: new Int16Array(n), cl: new Int16Array(n), kl: new Int16Array(n),
-          cr: new Uint8Array(n * n), cx: new Uint8Array(n * n),
         };
       }
       return g;
@@ -882,47 +881,49 @@
     // 规则 2：区块锁定
     //  · 某区域的候选格全在同一行/列 → 该行/列上其它区域的格子全部排除
     //  · 某行/列的候选格全属于同一区域 → 该区域在这行/列之外的格子全部排除
-    // 性能：先用一次 O(N) 扫描建立「区域×行 / 区域×列」候选计数，之后每次排除只做 O(1) 的增量维护，
-    //       取掩码也只需 O(n)（原实现每取一次掩码都要扫描整个棋盘）。
+    // 直接读当前候选格；一旦跨行且跨列，或同一条线上出现两种颜色，就不可能锁定。
     function ruleLocked(s, log) {
-      const n = s.n, N = n * n, { row: ROW, col: COL, cr, cx: cc } = geom(n);
+      const { n, reg, cand, rcells } = s, { row, col } = geom(n);
       let changed = false;
-      cr.fill(0); cc.fill(0);   // cr[k*n+r]：区域 k 在第 r 行的候选数；cc 同理按列
-      for (let i = 0; i < N; i++) if (s.cand[i]) { const k = s.reg[i]; cr[k * n + ROW[i]]++; cc[k * n + COL[i]]++; }
       const kill = (i, rule) => {
-        if (!s.cand[i]) return;
-        s.cand[i] = 0; changed = true;
-        const k = s.reg[i]; cr[k * n + ROW[i]]--; cc[k * n + COL[i]]--;
+        if (!cand[i]) return;
+        cand[i] = 0; changed = true;
         if (log) log.push({ level: 2, rule, elim: i });
       };
       for (let k = 0; k < n; k++) {
         if (s.regDone[k]) continue;
-        for (let kind = 0; kind < 2; kind++) {
-          const cnt = kind ? cc : cr, base = k * n;
-          let m = 0;
-          for (let t = 0; t < n; t++) if (cnt[base + t]) m |= 1 << t;
-          if (m && (m & (m - 1)) === 0) {
-            const line = 31 - Math.clz32(m);
-            for (let t = 0; t < n; t++) {
-              const i = kind ? t * n + line : line * n + t;
-              if (s.reg[i] !== k) kill(i, 'region-line');
-            }
-          }
+        const cells = rcells[k];
+        let r = -1, x = -1;
+        for (let j = 0; j < cells.length; j++) {
+          const i = cells[j];
+          if (!cand[i]) continue;
+          if (r === -1) { r = row[i]; x = col[i]; continue; }
+          if (r !== row[i]) r = n;
+          if (x !== col[i]) x = n;
+          if (r === n && x === n) break;
+        }
+        if (r >= 0 && r < n) for (let i = r * n; i < (r + 1) * n; i++) {
+          if (reg[i] !== k) kill(i, 'region-line');
+        }
+        if (x >= 0 && x < n) for (let i = x; i < n * n; i += n) {
+          if (reg[i] !== k) kill(i, 'region-line');
         }
       }
       for (let line = 0; line < n; line++) {
         for (let kind = 0; kind < 2; kind++) {
           if (kind ? s.colDone[line] : s.rowDone[line]) continue;
-          const cnt = kind ? cc : cr;
-          let m = 0;
-          for (let k = 0; k < n; k++) if (cnt[k * n + line]) m |= 1 << k;
-          if (m && (m & (m - 1)) === 0) {
-            const k = 31 - Math.clz32(m);
-            const cl = s.rcells[k], P = kind ? COL : ROW;
-            for (let j = 0; j < cl.length; j++) {
-              const i = cl[j];
-              if (P[i] !== line) kill(i, 'line-region');
-            }
+          const start = kind ? line : line * n, step = kind ? n : 1;
+          let k = -1;
+          for (let i = start; i < start + n * step; i += step) {
+            if (!cand[i]) continue;
+            if (k !== -1 && reg[i] !== k) { k = -1; break; }
+            k = reg[i];
+          }
+          if (k < 0) continue;
+          const cells = rcells[k], pos = kind ? col : row;
+          for (let j = 0; j < cells.length; j++) {
+            const i = cells[j];
+            if (pos[i] !== line) kill(i, 'line-region');
           }
         }
       }
