@@ -1765,7 +1765,7 @@
     phase = 'over'; pause(); hideSnack();
     clearTimeout(hintTimer);
     updateButtons();
-    const time = Math.round(acc);
+    const time = Math.floor(acc);
     // storage 事件可能还在队列里；结算和写回使用同一份最新快照。
     const latest = readStore(store.records);
     if (!unsavedRecords) store.records = latest.records;

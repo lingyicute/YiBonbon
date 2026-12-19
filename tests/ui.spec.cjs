@@ -84,6 +84,24 @@ const MULBERRY = Core.mulberry32.toString();
   const rec = await page.evaluate(() => JSON.parse(localStorage.getItem('yibonbon.web.v1')).records.easy);
   assert.equal(rec.wins, 1);
 
+  // 整分钟前不足一毫秒通关，棋盘、成绩和结算应显示同一秒
+  await page.reload();
+  await page.waitForSelector('#readyBtn');
+  const elapsed = await page.evaluate(({ n, solution }) => {
+    let now = 0;
+    performance.now = () => now;
+    document.querySelector('#readyBtn').click();
+    now = 59999.75;
+    const cells = document.querySelectorAll('.cell');
+    solution.forEach((x, r) => {
+      const c = cells[r * n + x];
+      c.click(); c.click();
+    });
+    return [document.querySelector('#time').textContent, JSON.parse(localStorage.getItem('yibonbon.web.v1')).records.easy.time];
+  }, puzzle);
+  assert.deepEqual(elapsed, ['00:59', 59999]);
+  assert.equal(await page.locator('.result strong').first().textContent(), '00:59');
+
   // 另一页已写入成绩，但 storage 事件还未送达时通关，不能用旧快照覆盖它
   await page.reload();
   await page.click('#readyBtn');
