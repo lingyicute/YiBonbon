@@ -857,20 +857,25 @@
 
     // 规则 1：某个区域/行/列只剩一个候选格 → 那里一定有糖
     function ruleSingles(s, log) {
-      const n = s.n, N = n * n, { row: ROW, col: COL, rc, cc, kc, rl, cl, kl } = geom(n);
-      rc.fill(0); cc.fill(0); kc.fill(0); rl.fill(-1); cl.fill(-1); kl.fill(-1);
-      for (let i = 0; i < N; i++) if (s.cand[i]) {
-        const r = ROW[i], x = COL[i], k = s.reg[i];
-        rc[r]++; rl[r] = i; cc[x]++; cl[x] = i; kc[k]++; kl[k] = i;
-      }
-      for (let i = 0; i < n; i++) {
-        if ((!s.rowDone[i] && !rc[i]) || (!s.colDone[i] && !cc[i]) || (!s.regDone[i] && !kc[i])) { s.contra = true; return false; }
+      const { n, cand, reg } = s, { rc, cc, kc, rl, cl, kl } = geom(n);
+      // 位置只在计数为 1 时读取，必定已在本轮写入。已落糖的行没有候选格。
+      cc.fill(0); kc.fill(0);
+      for (let r = 0; r < n; r++) {
+        if (s.rowDone[r]) continue;
+        let count = 0;
+        for (let x = 0, i = r * n; x < n; x++, i++) if (cand[i]) {
+          const k = reg[i];
+          count++; rl[r] = i; cc[x]++; cl[x] = i; kc[k]++; kl[k] = i;
+        }
+        rc[r] = count;
       }
       let target = -1, why = '';
-      for (let i = 0; i < n && target < 0; i++) {
-        if (!s.regDone[i] && kc[i] === 1) { target = kl[i]; why = 'region'; }
+      for (let i = 0; i < n; i++) {
+        if ((!s.rowDone[i] && !rc[i]) || (!s.colDone[i] && !cc[i]) || (!s.regDone[i] && !kc[i])) { s.contra = true; return false; }
+        if (target >= 0) continue;
+        if (kc[i] === 1) { target = kl[i]; why = 'region'; }
         else if (!s.rowDone[i] && rc[i] === 1) { target = rl[i]; why = 'row'; }
-        else if (!s.colDone[i] && cc[i] === 1) { target = cl[i]; why = 'col'; }
+        else if (cc[i] === 1) { target = cl[i]; why = 'col'; }
       }
       if (target < 0) return false;
       if (log) log.push({ level: 1, rule: 'single-' + why, place: target });
@@ -1061,7 +1066,6 @@
       // 出题时边界调整不会移动预设糖果，可先计入这个解，只需再找一个不同的解。
       let count = knownSolution ? 1 : 0, alt = null;
       const pool = [];                       // 每一层递归复用同一份状态缓冲，避免每个分支节点都新分配
-      const cnt = new Int16Array(n);         // 选分支区域用的计数缓冲：只在分支前使用，可以跨节点复用
       function search(s, depth) {
         if (count >= limit) return;
         propagate(s, 2, null, null);
@@ -1077,8 +1081,8 @@
           return;
         }
         // 在候选格最少的未完成区域上分支
-        cnt.fill(0);
-        for (let i = 0; i < n * n; i++) if (s.cand[i]) cnt[s.reg[i]]++;
+        // 规则 1、2 停在不动点，最后一次唯一候选计数仍有效；递归前选定区域即可。
+        const cnt = geom(n).kc;
         let best = -1;
         for (let k = 0; k < n; k++) if (!s.regDone[k] && (best < 0 || cnt[k] < cnt[best])) best = k;
         const bc = s.rcells[best];
