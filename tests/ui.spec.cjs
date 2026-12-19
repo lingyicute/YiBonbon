@@ -67,6 +67,25 @@ const MULBERRY = Core.mulberry32.toString();
   await page.waitForSelector('#readyBtn', { state: 'visible', timeout: 20000 });
   assert.equal(await page.locator('.cell').count(), 100);
 
+  // 6) 通关动画期间打开清除记录弹窗，结算不能覆盖它，也不能读取已清除的成绩
+  for (const clear of [true, false]) {
+    await page.reload();
+    await page.click('#readyBtn');
+    await page.evaluate(({ n, solution, clear }) => {
+      const cells = document.querySelectorAll('.cell');
+      solution.forEach((x, r) => {
+        const c = cells[r * n + x];
+        c.click(); c.click();
+      });
+      document.querySelector('#menuBtn').click();
+      document.querySelector('[data-act="clear"]').click();
+      if (clear) document.querySelector('#dActions .filled').click();
+    }, { ...puzzle, clear });
+    await page.waitForTimeout(1800);  // 等待 6×6 结算回调（1540 ms）
+    assert.equal(await page.locator('#scrim.open').count(), clear ? 0 : 1);
+    if (!clear) assert.equal(await page.locator('#dTitle').textContent(), '清除记录');
+  }
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
