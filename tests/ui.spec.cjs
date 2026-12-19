@@ -30,6 +30,17 @@ const MULBERRY = Core.mulberry32.toString();
   const puzzle = Core.generate('easy', Core.mulberry32(SEED));
   const cells = page.locator('.cell');
 
+  // 关闭菜单或从菜单打开的对话框后，焦点应回到菜单按钮
+  await page.click('#menuBtn');
+  await page.focus('[data-act="help"]');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#menuBtn:focus').count(), 1);
+  await page.keyboard.press('Enter');
+  await page.click('[data-act="help"]');
+  await page.waitForSelector('#dActions button:focus');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#menuBtn:focus').count(), 1);
+
   // 1) 点击循环：空 → 标记 → 糖 → 空
   await cells.nth(0).click();
   assert.ok(await cells.nth(0).evaluate((c) => c.classList.contains('s1')));

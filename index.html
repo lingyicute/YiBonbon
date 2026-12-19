@@ -1258,7 +1258,12 @@
     { btn: $('#menuBtn'), el: $('#menuPop') },
   ];
   function closePops(except) {
-    pops.forEach(p => { if (p !== except) { p.el.classList.remove('open'); p.btn.setAttribute('aria-expanded', 'false'); } });
+    pops.forEach(p => {
+      if (p === except) return;
+      if (p.el.contains(document.activeElement)) p.btn.focus({ preventScroll: true });
+      p.el.classList.remove('open');
+      p.btn.setAttribute('aria-expanded', 'false');
+    });
   }
   pops.forEach(p => {
     p.btn.addEventListener('click', (e) => {
