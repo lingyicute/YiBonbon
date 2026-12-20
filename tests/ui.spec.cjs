@@ -24,7 +24,11 @@ const MULBERRY = Core.mulberry32.toString();
   await page.focus('#readyBtn');
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.locator('.cell:focus').count(), 0, '开始前不能进入遮罩下的棋盘');
-  await page.click('#readyBtn');
+  await page.focus('#readyBtn');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.equal(await page.locator('.cell.s1').count(), 0, '按住回车开始游戏不应顺带标记第一格');
   await page.focus('#readyBtn');  // 淡出中的遮罩不应再接收焦点
   assert.equal(await page.locator('.cell:focus').getAttribute('data-i'), '0');
 
@@ -43,6 +47,17 @@ const MULBERRY = Core.mulberry32.toString();
   await page.keyboard.press('Escape');
   await page.focus('#dActions button');
   assert.equal(await page.locator('#menuBtn:focus').count(), 1);
+
+  // 打开确认框的同一次按键不能再触发清除
+  await page.click('#menuBtn');
+  await page.focus('[data-act="clear"]');
+  await page.keyboard.down('Enter');
+  await page.waitForSelector('#dActions button:focus');
+  await page.focus('#dActions .filled');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.equal(await page.locator('#scrim.open').count(), 1);
+  await page.keyboard.press('Escape');
 
   // 1) 点击循环：空 → 标记 → 糖 → 空
   await cells.nth(0).click();
