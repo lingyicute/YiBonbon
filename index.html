@@ -988,6 +988,10 @@
           const a = regIdx[s.reg[i]], b = lineIdx[P[i]];
           rLine[a] |= 1 << b; lReg[b] |= 1 << a;
         }
+        // 只枚举区域子集。若 k 条线只含 k 个区域，其余 m-k 个区域只能落在其余 m-k 条线上，
+        // 枚举这个补集就能排除同一批格子；单个区域的锁定已由规则 2 处理。
+        // 即使盘面无解，若有 t 个区域只占不足 t 条线，取最小的这种集合，去掉任一区域后
+        // 恰好占 t-1 条线，正向枚举就会排空被去掉的区域（规则 2 后每个区域至少跨两条线）。
         const full = (1 << m) - 1;
         for (let S = 1; S <= full; S++) {
           const low = S & -S;
@@ -1003,25 +1007,6 @@
               if (!s.cand[i]) continue;
               const a = regIdx[s.reg[i]], b = lineIdx[P[i]];
               if (!((S >> a) & 1) && ((u >> b) & 1)) kill(i, 'regions-lines');
-            }
-            if (changed) return true;
-          }
-        }
-        const fullL = (1 << L) - 1;
-        for (let S = 1; S <= fullL; S++) {
-          const low = S & -S;
-          const u = union[S] = union[S ^ low] | lReg[31 - Math.clz32(low)];
-          const k = pop[S];
-          if (k < 2 || k > L - 1) continue;
-          if (pop[u] === k) {                        // k 条线 ⊂ k 个区域
-            const rest = fullL & ~S;
-            let any = false;
-            for (let bits = u; bits; bits &= bits - 1) if (rLine[31 - Math.clz32(bits & -bits)] & rest) { any = true; break; }
-            if (!any) continue;
-            for (let i = 0; i < N; i++) {
-              if (!s.cand[i]) continue;
-              const a = regIdx[s.reg[i]], b = lineIdx[P[i]];
-              if (((u >> a) & 1) && !((S >> b) & 1)) kill(i, 'lines-regions');
             }
             if (changed) return true;
           }
