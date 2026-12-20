@@ -1081,9 +1081,12 @@
     /* ---------- 爬山法：微调区域边界，直到解唯一 ---------- */
     // 返回解的个数（最多数到 limit），alt 为第一个与 intended 不同的解的各行列号
     function countWithAlt(n, reg, intended, limit, knownSolution = false) {
+      return searchAlt(newState(n, reg), intended, limit, knownSolution, []);
+    }
+    function searchAlt(root, intended, limit, knownSolution, pool) {
+      const n = root.n;
       // 出题时边界调整不会移动预设糖果，可先计入这个解，只需再找一个不同的解。
       let count = knownSolution ? 1 : 0, alt = null;
-      const pool = [];                       // 每一层递归复用同一份状态缓冲，避免每个分支节点都新分配
       function search(s, depth) {
         if (count >= limit) return;
         propagate(s, 2, null, null);
@@ -1113,7 +1116,7 @@
           search(t, depth + 1);
         }
       }
-      search(newState(n, reg), 0);
+      search(root, 0);
       return { count, alt };
     }
     function connectedWithout(n, reg, k, skip) {
@@ -1176,8 +1179,8 @@
       return changed;
     }
     // 评分：只用规则 1~3 推理后，还剩多少未确定的格子（越小越接近唯一解）
-    function looseness(n, reg, colRegion, reach) {
-      const s = newState(n, reg);
+    function looseness(s, colRegion, reach) {
+      const n = s.n;
       do {
         propagate(s, 2, null, null);
       } while (!s.contra && n - s.placed >= 4 && pruneSets(s, colRegion, reach));
@@ -1187,21 +1190,28 @@
       return (n - s.placed) * 500 + c;
     }
     function* climb(n, reg, cols, rnd, maxSteps) {
-      let cur = countWithAlt(n, reg, cols, 2, true);
+      // 本轮的评分与分支搜索共用区域索引，每次从空盘恢复候选状态。
+      const empty = newState(n, reg), work = cloneState(empty), pool = [];
+      let cur = searchAlt(work, cols, 2, true, pool);
       if (cur.count === 1) return true;
       // 区域编号就是预设糖果的行号；边界调整不改变行、列配对。
       const colRegion = new Uint8Array(n * n), reach = new Int32Array(n);
       for (let k = 0; k < n; k++) for (let r = 0; r < n; r++) colRegion[r * n + cols[k]] = k;
-      let score = looseness(n, reg, colRegion, reach);
+      copyState(work, empty);
+      let score = looseness(work, colRegion, reach);
       for (let step = 0; step < maxSteps; step++) {
         yield;  // 在两次边界调整之间检查时间预算，保留本轮进度
         const m = mutate(n, reg, cols, cur.alt, rnd);
         if (!m) continue;
         reg[m.c] = m.to;
-        const sc = looseness(n, reg, colRegion, reach);
+        for (const list of empty.rcells) list.length = 0;
+        for (let i = 0; i < reg.length; i++) empty.rcells[reg[i]].push(i);
+        copyState(work, empty);
+        const sc = looseness(work, colRegion, reach);
         if (sc > score) { reg[m.c] = m.from; continue; }
         score = sc;
-        cur = countWithAlt(n, reg, cols, 2, true);
+        copyState(work, empty);
+        cur = searchAlt(work, cols, 2, true, pool);
         if (cur.count === 1) return true;
       }
       return false;
