@@ -1370,6 +1370,10 @@
       p.el.inert = !open;
       p.el.classList.toggle('open', open);
       p.btn.setAttribute('aria-expanded', open);
+      if (open) {
+        const target = p.el.querySelector('[aria-checked="true"]') || p.el.querySelector('button');
+        target.focus({ preventScroll: true });
+      }
     });
     p.el.addEventListener('click', e => e.stopPropagation());
   });

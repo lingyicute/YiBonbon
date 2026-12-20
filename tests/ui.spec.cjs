@@ -36,8 +36,17 @@ const MULBERRY = Core.mulberry32.toString();
   const cells = page.locator('.cell');
 
   // 关闭菜单或从菜单打开的对话框后，焦点应回到菜单按钮
+  await page.focus('#paletteBtn');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.swatch[aria-checked="true"]:focus').count(), 1);
+  await page.keyboard.press('h');
+  assert.equal(await page.locator('#hintBadge').textContent(), '3');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#paletteBtn:focus').count(), 1);
   await page.click('#menuBtn');
-  await page.focus('[data-act="help"]');
+  await page.keyboard.press('r');
+  assert.equal(await page.locator('[data-act="help"]:focus').count(), 1);
+  assert.equal(await page.locator('#grid').evaluate(el => el.inert), false);
   await page.keyboard.press('Escape');
   await page.focus('[data-act="help"]');
   assert.equal(await page.locator('#menuBtn:focus').count(), 1);
