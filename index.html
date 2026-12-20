@@ -626,14 +626,15 @@
 
   /* ---------- Storage ---------- */
   const KEY = 'yibonbon.web.v1';
-  const load = (fallbackRecords) => {
-    try {
-      const value = JSON.parse(localStorage.getItem(KEY));
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    } catch { return { records: fallbackRecords }; }
-  };
-  function readStore(fallbackRecords) {
-    const saved = load(fallbackRecords);
+  function readStore() {
+    // 读不到最新快照时不能用默认值覆盖存档；格式损坏的存档仍可重建。
+    let raw;
+    try { raw = localStorage.getItem(KEY); } catch { return null; }
+    let value;
+    try { value = JSON.parse(raw); } catch { value = null; }
+    return normalizeStore(value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+  }
+  function normalizeStore(saved) {
     const store = {
       mode: saved.mode === 'light' || saved.mode === 'dark' ? saved.mode : null,
       hue: Number.isInteger(saved.hue) && saved.hue >= 0 && saved.hue < PALETTES.length ? saved.hue : 0,
@@ -652,10 +653,14 @@
     }
     return store;
   }
-  const store = readStore();
+  const store = readStore() ?? normalizeStore({});
   // 多个页面共用一个键，只写回本次改动，避免旧页面覆盖新成绩或恢复已清除的记录。
   let unsavedRecords = false;
   function save(field, latest = readStore()) {
+    if (!latest) {
+      if (field === 'records') unsavedRecords = true;
+      return;
+    }
     latest[field] = store[field];
     try {
       localStorage.setItem(KEY, JSON.stringify(latest));
@@ -672,7 +677,9 @@
     if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) {
       // 别页只改设置时，保留本页因写入失败而暂存在内存里的成绩。
       if (unsavedRecords && e.newValue !== null && recordsIn(e.oldValue) === recordsIn(e.newValue)) return;
-      store.records = readStore(store.records).records;
+      const latest = readStore();
+      if (!latest) return;
+      store.records = latest.records;
       unsavedRecords = false;
     }
   });
@@ -1804,8 +1811,8 @@
     updateButtons();
     const time = Math.floor(acc);
     // storage 事件可能还在队列里；结算和写回使用同一份最新快照。
-    const latest = readStore(store.records);
-    if (!unsavedRecords) store.records = latest.records;
+    const latest = readStore();
+    if (latest && !unsavedRecords) store.records = latest.records;
     const prev = store.records[diff];
     const isBest = !prev || time < prev.time;
     store.records[diff] = { time: isBest ? time : prev.time, wins: (prev ? prev.wins : 0) + 1 };

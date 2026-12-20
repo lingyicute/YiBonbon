@@ -221,6 +221,20 @@ const MULBERRY = Core.mulberry32.toString();
   await page.click('[data-act="records"]');
   assert.equal(await page.locator('.rec-row .v b').count(), 0);
 
+  // 读取失败不等于没有存档；此时修改设置不能用默认值覆盖已有成绩。
+  await page.reload();
+  const saved = await page.evaluate(() => {
+    const key = 'yibonbon.web.v1';
+    const value = JSON.stringify({ records: { easy: { time: 1234, wins: 5 } } });
+    localStorage.setItem(key, value);
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = () => { throw new Error('read failed'); };
+    document.querySelector('#themeBtn').click();
+    Storage.prototype.getItem = get;
+    return localStorage.getItem(key) === value;
+  });
+  assert.ok(saved, '读取失败时保留原存档');
+
   // 无法持久化时，连续通关仍应累计本页的成绩
   await page.reload();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('quota'); }; });
