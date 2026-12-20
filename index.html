@@ -1816,7 +1816,7 @@
     const d = DIFFS[diff];
     const g = genId;
     setTimeout(() => {
-      if (g !== genId || dialogOpen || !store.records[diff]) return;
+      if (g !== genId || dialogOpen || openPop() || !store.records[diff]) return;
       showDialog({
         icon: 'trophy', title: '糖果全找到啦!',
         body: `<div class="result">
