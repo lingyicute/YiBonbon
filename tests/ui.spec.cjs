@@ -53,11 +53,14 @@ const MULBERRY = Core.mulberry32.toString();
   await page.focus('[data-act="clear"]');
   await page.keyboard.down('Enter');
   await page.waitForSelector('#dActions button:focus');
+  assert.equal(await page.locator('#dActions button:first-child:focus').count(), 1, '默认聚焦取消');
   await page.focus('#dActions .filled');
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
   assert.equal(await page.locator('#scrim.open').count(), 1);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#menuBtn:focus').count(), 1);
 
   // 1) 点击循环：空 → 标记 → 糖 → 空
   await cells.nth(0).click();

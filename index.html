@@ -1349,7 +1349,7 @@
   let dialogOpen = false, returnFocus = null;
   const backdropEls = [$('header'), $('main')];
   const setInert = (on) => backdropEls.forEach(el => { el.inert = on; });
-  function showDialog({ icon: ic = 'info', title, body, actions }) {
+  function showDialog({ icon: ic = 'info', title, body, actions, focusFirst = false }) {
     closePops();
     $('#dIcon').innerHTML = icon(ic);
     $('#dTitle').textContent = title;
@@ -1366,7 +1366,7 @@
     dialogOpen = true; pause(); setInert(true);
     scrim.inert = false;
     scrim.classList.add('open'); scrim.setAttribute('aria-hidden', 'false');
-    setTimeout(() => { if (dialogOpen) box.lastChild?.focus({ preventScroll: true }); }, 50);   // 50ms 内已被关掉的话不要再抢焦点
+    (focusFirst ? box.firstChild : box.lastChild)?.focus({ preventScroll: true });
   }
   function closeDialog() {
     dialogOpen = false; setInert(false);
@@ -1409,7 +1409,7 @@
   }
   function confirmClear() {
     showDialog({
-      icon: 'trash', title: '清除记录', body: '<p style="text-align:center">确定要清除所有难度的最佳成绩吗？此操作无法撤销。</p>',
+      icon: 'trash', title: '清除记录', focusFirst: true, body: '<p style="text-align:center">确定要清除所有难度的最佳成绩吗？此操作无法撤销。</p>',
       actions: [
         { label: '取消' },
         { label: '清除', primary: true, onClick: () => { store.records = {}; save('records'); } },
