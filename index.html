@@ -1203,12 +1203,20 @@
         yield;  // 在两次边界调整之间检查时间预算，保留本轮进度
         const m = mutate(n, reg, cols, cur.alt, rnd);
         if (!m) continue;
+        // 保持格号升序，确保搜索顺序与重建索引一致。
+        const from = empty.rcells[m.from], to = empty.rcells[m.to];
+        const oldIndex = from.indexOf(m.c);
+        let index = 0;
+        while (index < to.length && to[index] < m.c) index++;
+        from.splice(oldIndex, 1); to.splice(index, 0, m.c);
         reg[m.c] = m.to;
-        for (const list of empty.rcells) list.length = 0;
-        for (let i = 0; i < reg.length; i++) empty.rcells[reg[i]].push(i);
         copyState(work, empty);
         const sc = looseness(work, colRegion, reach);
-        if (sc > score) { reg[m.c] = m.from; continue; }
+        if (sc > score) {
+          reg[m.c] = m.from;
+          to.splice(index, 1); from.splice(oldIndex, 0, m.c);
+          continue;
+        }
         score = sc;
         copyState(work, empty);
         cur = searchAlt(work, cols, 2, true, pool);
