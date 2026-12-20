@@ -1885,7 +1885,14 @@
     if (e.ctrlKey || e.metaKey || e.altKey || typeof e.key !== 'string') return;
     // 长按回车时，焦点可能已从开始按钮或菜单移到另一个按钮。
     if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLButtonElement) { e.preventDefault(); return; }
-    if (e.key === 'Escape') { if (dialogOpen) closeDialog(); closePops(); return; }
+    if (e.key === 'Escape') {
+      if (dialogOpen) closeDialog();
+      else {
+        openPop()?.btn.focus({ preventScroll: true });
+        closePops();
+      }
+      return;
+    }
     if (dialogOpen || openPop()) return;
     const k = e.key.toLowerCase();
     const cur = cells.indexOf(document.activeElement);

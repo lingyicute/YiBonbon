@@ -65,6 +65,7 @@ const MULBERRY = Core.mulberry32.toString();
   await page.keyboard.press('r');
   assert.equal(await page.locator('#grid').evaluate(el => el.inert), false);
   await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#paletteBtn:focus').count(), 1, '从面板标题按 Esc 也应回到配色按钮');
 
   // Tab 离开菜单时收起浮层，不抢回焦点
   await page.click('#menuBtn');
