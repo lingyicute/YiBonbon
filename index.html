@@ -1663,11 +1663,10 @@
     regionHue = assignHues(p.reg, n);
     paintRegions();
     gridEl.className = 'grid deal';
-    const fragment = document.createDocumentFragment();
-    const previousCells = cells;
-    const nextCells = p.reg.map((k, i) => {
+    // buildSkeleton 已按格号排好本局全部按钮，只需原位填充。
+    p.reg.forEach((k, i) => {
       const r = (i / n) | 0, x = i % n;
-      const c = previousCells[i] || document.createElement('button');
+      const c = cells[i];
       c.disabled = false;
       c.className = 'cell' + (r > 0 && p.reg[i - n] !== k ? ' bt' : '') + (x > 0 && p.reg[i - 1] !== k ? ' bl' : '');
       c.style.setProperty('--rc', `var(--r${k})`);
@@ -1675,15 +1674,11 @@
       c.tabIndex = i === 0 ? 0 : -1;
       c.dataset.i = i;
       c.setAttribute('role', 'gridcell');
-      if (!c.firstChild) c.appendChild(cellTemplate.content.cloneNode(true));
-      fragment.appendChild(c);
-      return c;
+      c.appendChild(cellTemplate.content.cloneNode(true));
+      label(i);
     });
-    cells = nextCells;
     badCells = new Set();
     focusIndex = 0;
-    cells.forEach((_, i) => label(i));
-    gridEl.replaceChildren(fragment);
     setTimeout(() => { if (puzzle === p) gridEl.classList.remove('deal'); }, (2 * n) * 16 + 600);
     phase = 'ready';
     veilEl.inert = false;
