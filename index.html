@@ -822,6 +822,15 @@
         // 规则函数的临时计数缓冲区：每次调用只需清零，不再反复分配（求解器每秒会调用上万次）
         g = geomCache[n] = {
           row, col,
+          neighbors: Array.from({ length: n * n }, (_, i) => {
+            const list = [];
+            if (row[i] > 0) list.push(i - n);
+            if (row[i] < n - 1) list.push(i + n);
+            if (col[i] > 0) list.push(i - 1);
+            if (col[i] < n - 1) list.push(i + 1);
+            return list;
+          }),
+          seen: new Uint8Array(n * n), stack: new Int16Array(n * n),
           rc: new Int16Array(n), cc: new Int16Array(n), kc: new Int16Array(n),
           rl: new Int16Array(n), cl: new Int16Array(n), kl: new Int16Array(n),
         };
@@ -1108,20 +1117,26 @@
       return { count, alt };
     }
     function connectedWithout(n, reg, k, skip) {
-      // 区域 k 去掉 skip 格后是否仍连通
-      let start = -1, total = 0;
-      for (let i = 0; i < n * n; i++) if (reg[i] === k && i !== skip) { total++; if (start < 0) start = i; }
-      if (total === 0) return false;
-      const seen = new Uint8Array(n * n), stack = [start];
-      seen[start] = 1; let got = 1;
-      while (stack.length) {
-        const c = stack.pop(), r = (c / n) | 0, x = c % n;
-        if (r > 0) { const d = c - n; if (!seen[d] && d !== skip && reg[d] === k) { seen[d] = 1; got++; stack.push(d); } }
-        if (r < n - 1) { const d = c + n; if (!seen[d] && d !== skip && reg[d] === k) { seen[d] = 1; got++; stack.push(d); } }
-        if (x > 0) { const d = c - 1; if (!seen[d] && d !== skip && reg[d] === k) { seen[d] = 1; got++; stack.push(d); } }
-        if (x < n - 1) { const d = c + 1; if (!seen[d] && d !== skip && reg[d] === k) { seen[d] = 1; got++; stack.push(d); } }
+      // 原区域连通，删格后的每个分量都包含它的同色邻格。只需确认这些邻格仍相通。
+      const { neighbors, seen, stack } = geom(n);
+      let start = -1, remaining = 0;
+      for (const i of neighbors[skip]) if (reg[i] === k) { start = i; remaining++; }
+      if (remaining <= 1) return remaining === 1;
+      seen.fill(0);
+      seen[skip] = 1;
+      for (const i of neighbors[skip]) if (reg[i] === k) seen[i] = 2;
+      seen[start] = 1; remaining--;
+      let top = 0;
+      stack[top++] = start;
+      while (top) {
+        for (const i of neighbors[stack[--top]]) {
+          if (reg[i] !== k || seen[i] === 1) continue;
+          if (seen[i] === 2 && --remaining === 0) return true;
+          seen[i] = 1;
+          stack[top++] = i;
+        }
       }
-      return got === total;
+      return false;
     }
     function mutate(n, reg, cols, alt, rnd) {
       const N = n * n;
@@ -1134,10 +1149,7 @@
         const r = (c / n) | 0, x = c % n;
         if (cols[r] === x) continue;                 // 糖果所在格固定
         const k = reg[c];
-        const nbs = [];
-        if (r > 0) nbs.push(c - n); if (r < n - 1) nbs.push(c + n);
-        if (x > 0) nbs.push(c - 1); if (x < n - 1) nbs.push(c + 1);
-        const opts = nbs.filter(d => reg[d] !== k);
+        const opts = geom(n).neighbors[c].filter(d => reg[d] !== k);
         if (!opts.length) continue;
         const to = reg[opts[(rnd() * opts.length) | 0]];
         if (!connectedWithout(n, reg, k, c)) continue;
