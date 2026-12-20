@@ -1076,6 +1076,20 @@
     }
 
     /* ---------- 爬山法：微调区域边界，直到解唯一 ---------- */
+    // 空盘每行每列都有 n 个候选，区域列表的长度就是搜索分支所需的计数。
+    // 单格区域可以直接落糖；没有唯一候选时从区块锁定开始。
+    function propagateRoot(s) {
+      const { kc } = geom(s.n);
+      for (let k = 0; k < s.n; k++) {
+        kc[k] = s.rcells[k].length;
+        if (!kc[k]) { s.contra = true; return; }
+        if (kc[k] === 1) {
+          putCandy(s, s.rcells[k][0]);
+          return propagate(s, 2, null, null);
+        }
+      }
+      if (ruleLocked(s, null)) propagate(s, 2, null, null);
+    }
     // 返回解的个数（最多数到 limit），alt 为第一个与 intended 不同的解的各行列号
     function countWithAlt(n, reg, intended, limit, knownSolution = false) {
       return searchAlt(newState(n, reg), intended, limit, knownSolution, []);
@@ -1086,7 +1100,8 @@
       let count = knownSolution ? 1 : 0, alt = null;
       function search(s, depth) {
         if (count >= limit) return;
-        if (depth || !rootReady) propagate(s, 2, null, null);
+        if (depth) propagate(s, 2, null, null);
+        else if (!rootReady) propagateRoot(s);
         if (s.contra) return;
         if (s.placed === n) {
           const different = s.pl.some(c => c % n !== intended[(c / n) | 0]);
@@ -1179,7 +1194,7 @@
     function looseness(s, colRegion, reach) {
       const n = s.n;
       let pruned = false;
-      propagate(s, 2, null, null);
+      propagateRoot(s);
       while (!s.contra && n - s.placed >= 4 && pruneSets(s, colRegion, reach)) {
         pruned = true;
         propagate(s, 2, null, null);
