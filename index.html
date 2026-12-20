@@ -1377,6 +1377,12 @@
     });
     p.el.addEventListener('click', e => e.stopPropagation());
   });
+  const openPop = () => pops.find(p => p.el.classList.contains('open'));
+  document.addEventListener('focusin', e => {
+    const p = openPop();
+    // 点击触发按钮时由 click 切换，避免先关闭再打开。
+    if (p && e.target !== p.btn && !p.el.contains(e.target)) closePops();
+  });
   document.addEventListener('click', () => closePops());
   let lastW = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; closePops(); } });
@@ -1636,7 +1642,7 @@
       if (my !== genId) return;
       delete cache[d];
       present(p);
-      if (document.activeElement === focusBefore && !dialogOpen && !pops.some(p => p.el.classList.contains('open'))) {
+      if (document.activeElement === focusBefore && !dialogOpen && !openPop()) {
         readyBtn.focus({ preventScroll: true });
       }
     };
@@ -1863,8 +1869,7 @@
     // 长按回车时，焦点可能已从开始按钮或菜单移到另一个按钮。
     if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLButtonElement) { e.preventDefault(); return; }
     if (e.key === 'Escape') { if (dialogOpen) closeDialog(); closePops(); return; }
-    if (dialogOpen) return;
-    if (e.target.closest && e.target.closest('.popover')) return;
+    if (dialogOpen || openPop()) return;
     const k = e.key.toLowerCase();
     const cur = cells.indexOf(document.activeElement);
     const step = { arrowup: [-1, 0], w: [-1, 0], arrowdown: [1, 0], s: [1, 0], arrowleft: [0, -1], a: [0, -1], arrowright: [0, 1], d: [0, 1] }[k];
