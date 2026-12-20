@@ -655,19 +655,21 @@
   }
   const store = readStore() ?? normalizeStore({});
   // 多个页面共用一个键，只写回本次改动，避免旧页面覆盖新成绩或恢复已清除的记录。
-  let unsavedRecords = false;
   function save(field, latest = readStore()) {
-    if (!latest) {
-      if (field === 'records') unsavedRecords = true;
-      return;
-    }
+    if (!latest) return false;
     latest[field] = store[field];
-    try {
-      localStorage.setItem(KEY, JSON.stringify(latest));
-      if (field === 'records') unsavedRecords = false;
-    } catch {
-      if (field === 'records') unsavedRecords = true;
-    }
+    try { localStorage.setItem(KEY, JSON.stringify(latest)); return true; }
+    catch { return false; }
+  }
+  // 只暂存尚未写入的通关增量，恢复读写时以最新存档为准，不回写整份旧快照。
+  let pendingWins = {}, pendingClear = false;
+  function addWins(records, level, time, wins = 1) {
+    const prev = records[level];
+    records[level] = { time: Math.min(prev?.time ?? time, time), wins: (prev?.wins ?? 0) + wins };
+  }
+  function syncRecords(latest) {
+    store.records = latest.records;
+    for (const [level, r] of Object.entries(pendingWins)) addWins(store.records, level, r.time, r.wins);
   }
   function recordsIn(raw) {
     try { return JSON.stringify(JSON.parse(raw)?.records ?? {}); }
@@ -675,12 +677,15 @@
   }
   addEventListener('storage', e => {
     if ((e.key === KEY || e.key === null) && e.storageArea === localStorage) {
-      // 别页只改设置时，保留本页因写入失败而暂存在内存里的成绩。
-      if (unsavedRecords && e.newValue !== null && recordsIn(e.oldValue) === recordsIn(e.newValue)) return;
+      const next = recordsIn(e.newValue);
+      // 别页只改设置时，保留本页暂存的通关和清除操作。
+      if (e.newValue !== null && recordsIn(e.oldValue) === next) return;
+      // 另一页清除记录后，不能再补回清除前的通关。
+      if (e.newValue === null || next === '{}') pendingWins = {};
+      pendingClear = false;
       const latest = readStore();
       if (!latest) return;
-      store.records = latest.records;
-      unsavedRecords = false;
+      syncRecords(latest);
     }
   });
 
@@ -1453,7 +1458,10 @@
       icon: 'trash', title: '清除记录', focusFirst: true, body: '<p style="text-align:center">确定要清除所有难度的最佳成绩吗？此操作无法撤销。</p>',
       actions: [
         { label: '取消' },
-        { label: '清除', primary: true, onClick: () => { store.records = {}; save('records'); } },
+        { label: '清除', primary: true, onClick: () => {
+          store.records = {}; pendingWins = {};
+          pendingClear = !save('records');
+        } },
       ],
     });
   }
@@ -1818,11 +1826,12 @@
     const time = Math.floor(acc);
     // storage 事件可能还在队列里；结算和写回使用同一份最新快照。
     const latest = readStore();
-    if (latest && !unsavedRecords) store.records = latest.records;
+    if (latest && !pendingClear) syncRecords(latest);
     const prev = store.records[diff];
     const isBest = !prev || time < prev.time;
-    store.records[diff] = { time: isBest ? time : prev.time, wins: (prev ? prev.wins : 0) + 1 };
-    save('records', latest);
+    addWins(store.records, diff, time);
+    if (save('records', latest)) { pendingWins = {}; pendingClear = false; }
+    else addWins(pendingWins, diff, time);
     boardEl.classList.add('won');
     let order = 0;
     cells.forEach((c, i) => { c.classList.remove('hint'); if (st[i] === 2) c.style.setProperty('--d', (order++ * 90) + 'ms'); });
