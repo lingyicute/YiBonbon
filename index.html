@@ -1075,13 +1075,13 @@
     function countWithAlt(n, reg, intended, limit, knownSolution = false) {
       return searchAlt(newState(n, reg), intended, limit, knownSolution, []);
     }
-    function searchAlt(root, intended, limit, knownSolution, pool) {
+    function searchAlt(root, intended, limit, knownSolution, pool, rootReady = false) {
       const n = root.n;
       // 出题时边界调整不会移动预设糖果，可先计入这个解，只需再找一个不同的解。
       let count = knownSolution ? 1 : 0, alt = null;
       function search(s, depth) {
         if (count >= limit) return;
-        propagate(s, 2, null, null);
+        if (depth || !rootReady) propagate(s, 2, null, null);
         if (s.contra) return;
         if (s.placed === n) {
           const different = s.pl.some(c => c % n !== intended[(c / n) | 0]);
@@ -1173,13 +1173,16 @@
     // 评分：只用规则 1~3 推理后，还剩多少未确定的格子（越小越接近唯一解）
     function looseness(s, colRegion, reach) {
       const n = s.n;
-      do {
+      let pruned = false;
+      propagate(s, 2, null, null);
+      while (!s.contra && n - s.placed >= 4 && pruneSets(s, colRegion, reach)) {
+        pruned = true;
         propagate(s, 2, null, null);
-      } while (!s.contra && n - s.placed >= 4 && pruneSets(s, colRegion, reach));
-      if (s.contra) return 1e9;
+      }
+      if (s.contra) return { score: 1e9, pruned };
       let c = 0;
       for (let i = 0; i < n * n; i++) c += s.cand[i];
-      return (n - s.placed) * 500 + c;
+      return { score: (n - s.placed) * 500 + c, pruned };
     }
     function* climb(n, reg, cols, rnd, maxSteps) {
       // 本轮的评分与分支搜索共用区域索引，每次从空盘恢复候选状态。
@@ -1190,7 +1193,7 @@
       const colRegion = new Uint8Array(n * n), reach = new Int32Array(n);
       for (let k = 0; k < n; k++) for (let r = 0; r < n; r++) colRegion[r * n + cols[k]] = k;
       copyState(work, empty);
-      let score = looseness(work, colRegion, reach);
+      let score = looseness(work, colRegion, reach).score;
       for (let step = 0; step < maxSteps; step++) {
         yield;  // 在两次边界调整之间检查时间预算，保留本轮进度
         const m = mutate(n, reg, cols, cur.alt, rnd);
@@ -1203,15 +1206,18 @@
         from.splice(oldIndex, 1); to.splice(index, 0, m.c);
         reg[m.c] = m.to;
         copyState(work, empty);
-        const sc = looseness(work, colRegion, reach);
+        const { score: sc, pruned } = looseness(work, colRegion, reach);
         if (sc > score) {
           reg[m.c] = m.from;
           to.splice(index, 1); from.splice(oldIndex, 0, m.c);
           continue;
         }
+        if (sc === 0) return true;
         score = sc;
-        copyState(work, empty);
-        cur = searchAlt(work, cols, 2, true, pool);
+        // 未做联合排除时，评分留下的正是搜索根节点及其区域计数。两者之间不可让出时间片。
+        // 联合排除可能改变分支顺序，此时仍从空盘搜索。
+        if (pruned) copyState(work, empty);
+        cur = searchAlt(work, cols, 2, true, pool, !pruned);
         if (cur.count === 1) return true;
       }
       return false;
