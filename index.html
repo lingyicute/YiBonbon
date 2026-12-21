@@ -1235,6 +1235,8 @@
         }
         if (sc === 0) return true;
         score = sc;
+        // 只改了一格的区域归属。若备选解没有在此放糖，它仍是预设解之外的合法解。
+        if (cur.alt[(m.c / n) | 0] !== m.c % n) continue;
         // 未做联合排除时，评分留下的正是搜索根节点及其区域计数。两者之间不可让出时间片。
         // 联合排除可能改变分支顺序，此时仍从空盘搜索。
         if (pruned) copyState(work, empty);
