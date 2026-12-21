@@ -323,6 +323,18 @@ const MULBERRY = Core.mulberry32.toString();
     await page.keyboard.press('Escape');
   }
 
+  // 矮屏上浮层不能超出视口，最后一项可滚动到可见范围。
+  await page.setViewportSize({ width: 600, height: 210 });
+  for (const id of ['menu', 'palette']) {
+    await page.click(`#${id}Btn`);
+    const pop = page.locator(`#${id}Pop`);
+    assert.ok(await pop.evaluate(el => el.offsetTop + el.offsetHeight <= innerHeight));
+    const last = pop.locator('button').last();
+    await last.scrollIntoViewIfNeeded();
+    assert.ok(await last.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await page.keyboard.press('Escape');
+  }
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
