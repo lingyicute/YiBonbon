@@ -262,6 +262,13 @@ const MULBERRY = Core.mulberry32.toString();
   await finishEasy();
   await restoreRead.evaluate(restore => restore());
   await page.click('#restartBtn');
+  // 恢复读取后不必再通关一次；反复查看不应重复补记。
+  for (let i = 0; i < 2; i++) {
+    await page.click('#menuBtn');
+    await page.click('[data-act="records"]');
+    assert.deepEqual(await page.locator('.rec-row .v b:last-child').allTextContents(), ['6', '3']);
+    await page.keyboard.press('Escape');
+  }
   await finishEasy();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yibonbon.web.v1')).records), {
     easy: { time: 0, wins: 7 }, hard: { time: 6789, wins: 3 },

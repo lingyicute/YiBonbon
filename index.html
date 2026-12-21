@@ -1463,6 +1463,8 @@
     });
   }
   function showRecords() {
+    const latest = readStore();
+    if (latest && !pendingClear) syncRecords(latest);
     const rows = Object.entries(DIFFS).map(([k, d]) => {
       const r = store.records[k];
       return `<div class="rec-row"><div class="n">${d.name}<span>${d.n}×${d.n}</span></div>
