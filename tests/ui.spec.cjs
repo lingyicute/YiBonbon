@@ -311,6 +311,18 @@ const MULBERRY = Core.mulberry32.toString();
   });
   assert.deepEqual(times, ['00:01', '00:02']);
 
+  // 矮屏上读到帮助末尾，重新打开应从标题开始。
+  await page.reload();
+  await page.setViewportSize({ width: 600, height: 320 });
+  for (let i = 0; i < 2; i++) {
+    await page.click('#menuBtn');
+    await page.click('[data-act="help"]');
+    const dialog = page.locator('.dialog');
+    assert.equal(await dialog.evaluate(d => d.scrollTop), 0, '打开帮助应回到顶部');
+    assert.ok(await dialog.evaluate(d => { d.scrollTop = d.scrollHeight; return d.scrollTop > 0; }));
+    await page.keyboard.press('Escape');
+  }
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');

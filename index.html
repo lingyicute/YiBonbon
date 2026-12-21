@@ -1427,6 +1427,7 @@
     dialogOpen = true; pause(); setInert(true);
     scrim.inert = false;
     scrim.classList.add('open'); scrim.setAttribute('aria-hidden', 'false');
+    scrim.querySelector('.dialog').scrollTop = 0;
     (focusFirst ? box.firstChild : box.lastChild)?.focus({ preventScroll: true });
   }
   function closeDialog() {
