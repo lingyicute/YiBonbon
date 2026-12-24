@@ -356,6 +356,8 @@ const MULBERRY = Core.mulberry32.toString();
       === getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()));
   }
 
+  assert.equal(await page.locator('#time').getAttribute('aria-live'), 'off', '计时不应逐秒播报');
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
