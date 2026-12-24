@@ -1342,7 +1342,8 @@
     root.style.setProperty('--h', PALETTES[store.hue].h);
     if (!HAS_OKLCH) applyFallbackColors(mode, PALETTES[store.hue].h);
     $('#themeIcon').innerHTML = `<use href="#i-${mode === 'dark' ? 'sun' : 'moon'}"/>`;
-    requestAnimationFrame(() => { themeMeta.content = getComputedStyle(document.body).backgroundColor; });
+    // body 背景色带过渡，下一帧读到的仍是旧色；直接读目标令牌。
+    themeMeta.content = getComputedStyle(root).getPropertyValue('--surface').trim();
   }
   $('#themeBtn').onclick = () => {
     store.mode = root.dataset.theme === 'dark' ? 'light' : 'dark';

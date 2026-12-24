@@ -349,6 +349,13 @@ const MULBERRY = Core.mulberry32.toString();
   await page.click('#hintBtn');
   assert.ok(await page.locator('#snack').evaluate(el => el.offsetWidth > innerWidth * .8));
 
+  // theme-color 应立即对应当前主题，不能停在过渡前的旧色
+  for (let i = 0; i < 2; i++) {
+    await page.click('#themeBtn');
+    assert.ok(await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content
+      === getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()));
+  }
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
