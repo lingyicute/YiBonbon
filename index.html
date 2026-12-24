@@ -282,7 +282,7 @@
   /* ---------- Snackbar ---------- */
   .snack {
     position: fixed; z-index: 150; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-    max-width: min(460px, calc(100vw - 32px)); padding: 14px 20px; border-radius: 18px;
+    width: max-content; max-width: min(460px, calc(100vw - 32px)); padding: 14px 20px; border-radius: 18px;
     background: var(--on-surface); color: var(--surface); font-size: 15px; line-height: 1.6; font-weight: 500;
     box-shadow: var(--shadow);
     transform: translate(-50%, 24px); opacity: 0; visibility: hidden; pointer-events: none;

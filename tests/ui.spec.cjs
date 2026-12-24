@@ -342,6 +342,13 @@ const MULBERRY = Core.mulberry32.toString();
     await page.keyboard.press('Escape');
   }
 
+  // 窄屏提示条应使用整行宽度，而不是被 left: 50% 限制在半屏
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.reload();
+  await page.click('#readyBtn');
+  await page.click('#hintBtn');
+  assert.ok(await page.locator('#snack').evaluate(el => el.offsetWidth > innerWidth * .8));
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
