@@ -1684,8 +1684,11 @@
     const loop = () => {
       if (my !== genId) return;
       const p = gen.step(14);
-      if (p) done(p); else setTimeout(loop, 0);
+      if (p) done(p); else port2.postMessage(null);
     };
+    // 嵌套的 setTimeout(0) 每片至少空等 4ms，改用消息任务续跑。
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = loop;
     setTimeout(loop, 30);
   }
 
