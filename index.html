@@ -1764,8 +1764,16 @@
     updateButtons();
     if (!candiesChanged) return;
     const { bad, count } = conflicts();
-    badCells.forEach(i => { if (!bad.has(i)) cells[i].classList.remove('bad'); });
-    bad.forEach(i => { if (!badCells.has(i)) cells[i].classList.add('bad'); });
+    badCells.forEach(i => {
+      if (bad.has(i)) return;
+      cells[i].classList.remove('bad');
+      cells[i].removeAttribute('aria-invalid');
+    });
+    bad.forEach(i => {
+      if (badCells.has(i)) return;
+      cells[i].classList.add('bad');
+      cells[i].setAttribute('aria-invalid', 'true');
+    });
     badCells = bad;
     updateHUD(count);
     if (count === n && bad.size === 0) win();
