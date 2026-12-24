@@ -1682,9 +1682,12 @@
     if (cache[d]) { setTimeout(() => done(cache[d]), 0); return; }
     const gen = pending || Core.makeGenerator(d, Math.random);
     const loop = () => {
-      if (my !== genId) return;
+      // 已启动的端口不会被回收，结束或作废时需要关闭。
+      if (my !== genId) return port1.close();
       const p = gen.step(14);
-      if (p) done(p); else port2.postMessage(null);
+      if (!p) return port2.postMessage(null);
+      port1.close();
+      done(p);
     };
     // 嵌套的 setTimeout(0) 每片至少空等 4ms，改用消息任务续跑。
     const { port1, port2 } = new MessageChannel();
