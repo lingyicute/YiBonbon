@@ -458,7 +458,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     /* 动画时长压到 .01ms 时，infinite 动画会每秒重启上万次（空转 CPU、画面闪烁）→ 必须同时把循环次数限定为 1 */
-    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }   /* 加载指示器仍需转动，只是放慢 */
   }
 

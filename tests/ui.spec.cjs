@@ -358,6 +358,13 @@ const MULBERRY = Core.mulberry32.toString();
 
   assert.equal(await page.locator('#time').getAttribute('aria-live'), 'off', '计时不应逐秒播报');
 
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.cell').last().evaluate(c => {
+    c.parentElement.classList.add('deal');
+    return getComputedStyle(c).animationDelay;
+  }), '0s', '减弱动态效果时不应逐格延迟');
+  await page.emulateMedia({ reducedMotion: null });
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
