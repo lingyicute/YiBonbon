@@ -1443,7 +1443,10 @@
     scrim.classList.remove('open'); scrim.setAttribute('aria-hidden', 'true');
     resume();
   }
-  scrim.addEventListener('click', (e) => { if (e.target === scrim) closeDialog(); });
+  // 在对话框里拖选文字、到遮罩上松手也会让遮罩收到 click。
+  let scrimPressed = false;
+  scrim.addEventListener('pointerdown', (e) => { scrimPressed = e.target === scrim; });
+  scrim.addEventListener('click', (e) => { if (e.target === scrim && scrimPressed) closeDialog(); });
 
   /* ---------- Records ---------- */
   const fmt = (ms) => {

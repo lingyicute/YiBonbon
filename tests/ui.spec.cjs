@@ -365,6 +365,19 @@ const MULBERRY = Core.mulberry32.toString();
   }), '0s', '减弱动态效果时不应逐格延迟');
   await page.emulateMedia({ reducedMotion: null });
 
+  // 从对话框内拖到遮罩上松手不应关闭；直接点遮罩仍然关闭
+  await page.click('#menuBtn');
+  await page.click('[data-act="help"]');
+  await page.waitForTimeout(350);
+  const heading = await page.locator('#dTitle').boundingBox();
+  await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  assert.equal(await page.locator('#scrim.open').count(), 1);
+  await page.mouse.click(5, 5);
+  assert.equal(await page.locator('#scrim.open').count(), 0);
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
