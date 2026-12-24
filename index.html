@@ -212,6 +212,7 @@
     background: var(--surface-container);
   }
   .board.dense .grid { --bw: 2px; border-radius: 18px; }
+  .grid .row { display: contents; }
   .cell {
     position: relative; display: grid; place-items: center;
     width: 100%; aspect-ratio: 1; padding: 0; border-radius: 0;
@@ -1645,10 +1646,16 @@
     gridEl.className = 'grid skeleton';
     const fragment = document.createDocumentFragment();
     cells = [];
+    let row;
     for (let i = 0; i < n * n; i++) {
+      if (i % n === 0) {
+        row = document.createElement('div');
+        row.className = 'row'; row.setAttribute('role', 'row');
+        fragment.appendChild(row);
+      }
       const c = document.createElement('button');
       c.className = 'cell'; c.tabIndex = -1; c.disabled = true;
-      fragment.appendChild(c); cells.push(c);
+      row.appendChild(c); cells.push(c);
     }
     gridEl.replaceChildren(fragment);
   }
