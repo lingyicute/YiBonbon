@@ -1520,6 +1520,7 @@
   let badCells = new Set(), focusIndex = 0;
   let phase = 'loading';              // loading → ready → playing → over
   let hintsLeft = HINT_LIMIT, hintsUsed = 0, hintTimer = 0;
+  const hinted = new Set();             // 本局已付过次数的提示格
   let acc = 0, lastTs = null, tickId = 0, genId = 0, regionHue = [];
   const cache = {};                   // 预先生成好的下一局（按难度）
   let prefetchTimer = 0, prefetch = null;
@@ -1660,7 +1661,7 @@
     prefetch = null;
     clearTimeout(tickId); hideSnack(); clearTimeout(hintTimer);
     phase = 'loading'; acc = 0; lastTs = null; hist = []; st = []; puzzle = null;
-    hintsLeft = HINT_LIMIT; hintsUsed = 0;
+    hintsLeft = HINT_LIMIT; hintsUsed = 0; hinted.clear();
     markChips();
     buildSkeleton(DIFFS[diff].n);
     // 在开始按钮上按 R 时，先释放焦点，避免隐藏按钮后的异步失焦被当成用户移走了焦点。
@@ -1828,7 +1829,7 @@
     st.forEach((v, i) => { if (v === 2 && solSet.has(i)) given.push(i); });
     const h = Core.hint(n, puzzle.reg, given);
     if (!h) return;
-    hintsLeft--; hintsUsed++;
+    if (!hinted.has(h.cell)) { hinted.add(h.cell); hintsLeft--; hintsUsed++; }
     const c = cells[h.cell];
     // 连续使用提示时，上一个提示格的定时器会被取消，必须先手动清掉旧的高亮，否则它会一直亮着
     clearTimeout(hintTimer);

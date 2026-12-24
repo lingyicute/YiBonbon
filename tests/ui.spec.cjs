@@ -378,6 +378,13 @@ const MULBERRY = Core.mulberry32.toString();
   await page.mouse.click(5, 5);
   assert.equal(await page.locator('#scrim.open').count(), 0);
 
+  // 还没按提示放糖就再看一次，不应重复扣次数
+  await page.reload();
+  await page.click('#readyBtn');
+  await page.click('#hintBtn');
+  await page.click('#hintBtn');
+  assert.equal(await page.locator('#hintBadge').textContent(), '2');
+
   assert.deepEqual(errors, [], '页面不应有报错');
   await browser.close();
   console.log('ui ok');
